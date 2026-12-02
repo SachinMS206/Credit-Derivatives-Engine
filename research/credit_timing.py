@@ -19,6 +19,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -199,6 +201,13 @@ def live_signal() -> dict:
            "combined": round(float(last["combined"]), 4),
            "target_position": round(float(np.clip(last["combined"] * VOL_TARGET / last["vol63"], -MAX_GROSS, MAX_GROSS)), 4),
            "published": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    try:  # Study 2's best candidate (did not pass; tracked forward so the live record can settle it)
+        import study2
+        pos = study2.raw_positions(b, df["SPY_adj"].pct_change()).iloc[-1]
+        rec["study2_E_target_position"] = round(float(np.clip(pos["E_ensemble"] * VOL_TARGET / last["vol63"],
+                                                              -MAX_GROSS, MAX_GROSS)), 4)
+    except Exception:  # noqa: BLE001
+        pass
     log = OUT / "forward_log.jsonl"
     lines = log.read_text().splitlines() if log.exists() else []
     prev = json.loads(lines[-1]) if lines else None

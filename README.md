@@ -22,7 +22,7 @@ creditengine/
   sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
   market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
 scripts/run_all.py   reproduces every number and chart below (~6 min)
-tests/               102 tests
+tests/               103 tests
 pipeline/            data fetch (FRED, Tiingo) and dashboard build, run by GitHub Actions
 research/            pre-registration, credit-timing study, hash-chained forward log
 ```
@@ -193,9 +193,41 @@ One check after the fact: the value signal needs 3 years of history, so the sign
 
 The signal is still published daily into a SHA-256 hash-chained log ([`research/forward_log.jsonl`](research/forward_log.jsonl)), building a tamper-evident live record from 1 Dec 2026.
 
+## 8. Study 2: can anything beat holding hedged credit?
+
+Study 1 showed the premium is earned in calm periods and is expensive to short. So [`PREREGISTRATION_2.md`](research/PREREGISTRATION_2.md) tests five strategies that **keep the carry** and only vary how much is held:
+- **A: long/flat trend;**
+- **B: volatility-managed carry** (Moreira & Muir);
+- **C: turn-of-month flows;**
+- **D: equity-to-credit catch-up;**
+- **E: an equal-weight ensemble.**
+
+HY and IG had already been seen, so the real test is on **three ETFs nobody had looked at**: fallen angels (ANGL), leveraged loans (BKLN) and EM sovereigns (EMB). The pre-registration and code were committed before their prices were downloaded, and everything is deflated for **all 43 trials** across both studies.
+
+![Study 2](charts/07_study2.png)
+
+| Fresh books, pooled (2016–2026) | Sharpe | Deflated SR (43 trials) | Max drawdown | Passed |
+|---|---|---|---|---|
+| Benchmark: always long, hedged | 0.53 | – | −32% | – |
+| A: trend | 0.49 | 0.24 | −29% | ❌ |
+| B: vol-managed | 0.66 | 0.41 | −17% | ❌ |
+| C: turn-of-month | 0.68 | 0.43 | −9% | ❌ |
+| D: equity catch-up | 0.67 | 0.42 | −30% | ❌ |
+| **E: ensemble** | **0.88** | 0.67 | **−13%** | ❌ |
+
+**Verdict: no strategy beats holding hedged credit at the pre-registered bar.**
+
+The ensemble is the near-miss:
+- On data it had never seen, it raised the Sharpe from 0.53 to 0.88 and cut the drawdown from 32% to 13%.
+- But the bootstrap CI of its Sharpe advantage is [−0.09, +0.70], so it doesn't exclude zero.
+- Its deflated Sharpe after 43 trials is 0.67, short of the 0.95 bar.
+- On IG it trailed the benchmark (0.15 vs 0.20).
+
+That is the textbook profile of "promising, not proven". So it is now tracked in the hash-chained live log next to Study 1's signal, and the forward record will settle it.
+
 ## Data
 
-Sections 6–7 use real data: FRED and Tiingo. There is no free source of single-name CDS curves or CDX constituents, so sections 2–5 run on a **seeded synthetic market**, labelled as such:
+Sections 6–8 use real data: FRED and Tiingo. There is no free source of single-name CDS curves or CDX constituents, so sections 2–5 run on a **seeded synthetic market**, labelled as such:
 - 125 names with log-normally dispersed spreads around a CDX-IG-like level;
 - IG-shaped curves;
 - a USD swap curve;
@@ -207,7 +239,7 @@ Every function takes real quotes in the same format. The ISDA validation above u
 
 ```bash
 pip install -e ".[test]"
-pytest -q                      # 102 tests, ~30s
+pytest -q                      # 103 tests, ~30s
 python scripts/run_all.py      # every number and chart above, ~6 min
 ```
 
