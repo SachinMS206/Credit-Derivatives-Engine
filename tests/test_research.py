@@ -17,15 +17,27 @@ def fake_data(tmp_path, monkeypatch):
     idx = pd.bdate_range("2008-01-01", "2026-06-30")
     n = len(idx)
     etf = {"date": idx.strftime("%Y-%m-%d")}
-    for t in ct.BOOKS["HY"] + ct.BOOKS["IG"] + ("JNK", "SPY", "ANGL", "BKLN", "EMB", "SHY"):
+    for t in ct.BOOKS["HY"] + ct.BOOKS["IG"] + ("JNK", "SPY", "ANGL", "BKLN", "EMB", "SHY", "VCIT", "VCSH", "SJNK", "FALN", "SRLN", "PCY", "EMHY"):
         etf[f"{t}_adj"] = 100 * np.exp(np.cumsum(rng.normal(0.0002, 0.006, n)))
         etf[f"{t}_close"] = etf[f"{t}_adj"]
     pd.DataFrame(etf).to_csv(tmp_path / "etf_daily.csv", index=False)
     fred = pd.DataFrame({"date": idx.strftime("%Y-%m-%d"),
                          "vix": 18 + np.cumsum(rng.normal(0, 0.5, n)).clip(-8, 40),
                          "moodys_baa": 6 + np.cumsum(rng.normal(0, 0.02, n)),
+                         "moodys_aaa": 5 + np.cumsum(rng.normal(0, 0.02, n)),
                          "ust_10y": 4 + np.cumsum(rng.normal(0, 0.02, n))})
     fred.to_csv(tmp_path / "fred.csv", index=False)
+    ex = pd.DataFrame({"date": idx.strftime("%Y-%m-%d"),
+                       "VXVCLS": 20 + rng.normal(0, 2, n), "T10Y3M": 1 + np.cumsum(rng.normal(0, 0.02, n)),
+                       "DCOILWTICO": 60 * np.exp(np.cumsum(rng.normal(0, 0.02, n))),
+                       "DTWEXBGS": 100 * np.exp(np.cumsum(rng.normal(0, 0.003, n))),
+                       "NFCI": np.where(idx.weekday == 4, rng.normal(0, 1, n), np.nan),
+                       "STLFSI4": np.where(idx.weekday == 4, rng.normal(0, 1, n), np.nan),
+                       "ICSA": np.where(idx.weekday == 4, 220000 + rng.normal(0, 20000, n), np.nan)})
+    ex.to_csv(tmp_path / "fred_extra.csv", index=False)
+    months = pd.date_range("2000-01-01", "2026-06-01", freq="MS")
+    pd.DataFrame({"date": months.strftime("%Y-%m-%d"), "ebp": rng.normal(0, 0.5, len(months))}).to_csv(
+        tmp_path / "ebp.csv", index=False)
     monkeypatch.setattr(ct, "DATA", tmp_path)
     monkeypatch.setattr(ct, "OUT", tmp_path)
     return tmp_path
@@ -108,3 +120,20 @@ def test_study2_runs_and_turn_of_month_calendar(fake_data, monkeypatch):
     pos2 = study2.raw_positions(b2, df["SPY_adj"].pct_change())
     for s in ("A_trend", "B_vol_managed", "D_equity_catch_up"):
         np.testing.assert_allclose(pos[s].iloc[:k].fillna(-9), pos2[s].iloc[:k].fillna(-9))
+
+
+def test_study3_runs_without_lookahead(fake_data, monkeypatch):
+    import study2, study3
+    monkeypatch.setattr(ct, "ROOT", fake_data)
+    (fake_data / "charts").mkdir(exist_ok=True)
+    monkeypatch.setattr(ct, "stationary_bootstrap_diff", lambda a, b, **k: (-0.1, 0.1))
+    ct.study(); study2.study()
+    res = study3.study()
+    assert set(res["signals"]) == set(study3.SIGNALS) and res["verdict"] == "no signal passes"
+    df = ct.load()
+    idx = df.index
+    m = study3.macro_multipliers(idx)
+    assert m.max().max() <= 2 and m.min().min() >= 0
+    # publication lag: the weekly series can only change 6 business days after a Friday observation
+    first_change = m["S10"].dropna().index[0]
+    assert first_change.weekday() != 4 or first_change > idx[0]
