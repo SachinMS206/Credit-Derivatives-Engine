@@ -8,6 +8,8 @@ A credit derivatives pricing and risk library written from scratch in Python. It
 - **synthetic CDO tranches**: Gaussian and Student-t copulas, plus base correlation;
 - **trading simulations**: every trade fully revalued, with a P&L explain that has to close.
 
+**Live dashboard:** [sachinms206.github.io/Credit-Derivatives-Engine](https://sachinms206.github.io/Credit-Derivatives-Engine/). It shows real Treasury, SOFR and ICE IG/HY spreads priced through the engine, an intraday spread nowcast refreshed every 15 minutes in US hours, and a hash-chained forward test.
+
 The core library has no dependencies beyond NumPy and SciPy. QuantLib is used only in the tests, as an independent check.
 
 ```
@@ -20,7 +22,9 @@ creditengine/
   sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
   market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
 scripts/run_all.py   reproduces every number and chart below (~6 min)
-tests/               94 tests
+tests/               102 tests
+pipeline/            data fetch (FRED, Tiingo) and dashboard build, run by GitHub Actions
+research/            pre-registration, credit-timing study, hash-chained forward log
 ```
 
 ---
@@ -157,9 +161,41 @@ This is the 2005 "correlation crisis" trade seen from the other side.
 
 ---
 
+## 6. Live market layer
+
+GitHub Actions pulls FRED (Treasury yields, SOFR, ICE BofA IG/HY/rating spreads, Moody's, VIX) every evening, and Tiingo ETF quotes every 15 minutes in US hours. Each refresh:
+- bootstraps a **Treasury discount curve** from par yields with the same ISDA bootstrap;
+- prices hypothetical **5y IG and HY index contracts** at the live spread (100bp and 500bp coupons): upfront, CS01, jump-to-default, implied default probability and 3-month Pedersen options. They are labelled as hypothetical because ICE OAS is a cash-bond spread, not a CDX quote, and no free CDX feed exists;
+- **nowcasts the spread intraday**. ICE marks once a day, but LQD/HYG trade all day. Daily spread changes are regressed on same-day credit-ETF and Treasury-ETF returns, and the last official mark is moved by today's ETF returns. Out-of-sample R² of daily spread changes is **0.42 for IG and 0.61 for HY**, with the expected signs: credit ETFs up means spreads tighter; Treasuries up with credit ETFs flat means spreads wider.
+
+## 7. Can you time credit? A pre-registered test
+
+[`research/PREREGISTRATION.md`](research/PREREGISTRATION.md) was committed *before* any ETF history was downloaded (see the git log). It fixes:
+- four published signals: equity momentum spillover, credit momentum, VIX regime and Baa spread value;
+- a 10% vol target, weekly rebalancing, a full day's execution lag, and 3bp costs plus short borrow;
+- development (to 2019), validation (2020–23) and an untouched **holdout (2024–)**;
+- a benchmark of simply holding duration-hedged credit;
+- four pass criteria.
+
+![Credit timing](charts/06_credit_timing.png)
+
+| Duration-hedged book | Combined signal Sharpe: dev / val / holdout | Always-long Sharpe: dev / val / holdout |
+|---|---|---|
+| HY (HYG vs IEI) | −0.27 / +0.10 / −0.04 | +1.07 / −0.12 / +0.72 |
+| IG (LQD vs IEF) | +0.45 / +0.54 / **−0.43** | +0.36 / −0.14 / +0.03 |
+| HY robustness (JNK) | −0.10 / +0.23 / −0.00 | +0.95 / −0.13 / +0.69 |
+
+**Verdict: no robust edge.** The HY combined strategy fails all four criteria. The bootstrap 95% CI for its Sharpe minus the benchmark's is [−1.51, −0.12], so timing is significantly *worse* than holding the credit risk premium. Most of the HY premium is earned in the calm periods these signals tell you to sit out.
+
+IG is the instructive near-miss. The combined signal beat the benchmark through development and validation (15 years), then lost in the holdout (−0.43). That is exactly the failure a holdout exists to catch.
+
+One check after the fact: the value signal needs 3 years of history, so the signal strategies start flat. Restricting every strategy to the common sample doesn't change any conclusion (HY combined −0.14 vs benchmark +0.50).
+
+The signal is still published daily into a SHA-256 hash-chained log ([`research/forward_log.jsonl`](research/forward_log.jsonl)), building a tamper-evident live record from 1 Dec 2026.
+
 ## Data
 
-There is no free source of single-name CDS curves or CDX constituents, so the examples run on a **seeded synthetic market**, labelled as such:
+Sections 6–7 use real data: FRED and Tiingo. There is no free source of single-name CDS curves or CDX constituents, so sections 2–5 run on a **seeded synthetic market**, labelled as such:
 - 125 names with log-normally dispersed spreads around a CDX-IG-like level;
 - IG-shaped curves;
 - a USD swap curve;
@@ -171,7 +207,7 @@ Every function takes real quotes in the same format. The ISDA validation above u
 
 ```bash
 pip install -e ".[test]"
-pytest -q                      # 94 tests, ~20s
+pytest -q                      # 102 tests, ~30s
 python scripts/run_all.py      # every number and chart above, ~6 min
 ```
 

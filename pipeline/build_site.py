@@ -137,7 +137,7 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 <div class=row><img src="spreads.png" alt="IG and HY spread history"><img src="curve.png" alt="Treasury curve"></div>
 
 <h2>Systematic credit timing: live forward test</h2>
-<p>A pre-registered study (<a href="{REPO}/blob/main/research/PREREGISTRATION.md">committed before the data was downloaded</a>) of four signals for timing duration-hedged high-yield exposure. Each trading day the signal is published and hash-chained, so the forward record can't be edited after the fact.</p>
+<p>A pre-registered study (<a href="{REPO}/blob/main/research/PREREGISTRATION.md">committed before the data was downloaded</a>) of four signals for timing duration-hedged high-yield exposure. <b>It failed its pass criteria</b> (backtest below). Simply holding hedged HY beat every timing signal. The signal is still published and hash-chained each day, so its live record builds up and can't be edited after the fact. It is a record, not a recommendation.</p>
 {sig_html}
 <table><tr><th>Date</th><th>Combined signal</th><th>Target position</th><th>SHA-256 (chained)</th></tr>{log_rows or '<tr><td colspan=4>starts with the first run</td></tr>'}</table>
 <h3>Backtest on the pre-registered criteria</h3>
