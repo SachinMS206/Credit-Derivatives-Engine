@@ -10,6 +10,10 @@ on:
         description: "Run pre-registered Study 2"
         type: boolean
         default: false
+      study3:
+        description: "Run pre-registered Study 3"
+        type: boolean
+        default: false
   schedule:
     - cron: "40 22 * * 1-5"   # after the US close and FRED's evening update
 permissions:
@@ -40,6 +44,9 @@ jobs:
       - name: Pre-registered Study 2 (on request)
         if: ${{ inputs.study2 }}
         run: python research/study2.py
+      - name: Pre-registered Study 3 (on request)
+        if: ${{ inputs.study3 }}
+        run: python research/study3.py
       - name: Publish today's hash-chained signal
         if: ${{ hashFiles('data/etf_daily.csv') != '' }}
         run: python research/credit_timing.py --live
