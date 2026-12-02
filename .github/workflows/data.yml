@@ -1,16 +1,25 @@
 name: daily data
 on:
   workflow_dispatch:
+    inputs:
+      study:
+        description: "Re-run the full pre-registered backtest"
+        type: boolean
+        default: false
   schedule:
     - cron: "40 22 * * 1-5"   # after the US close and FRED's evening update
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency:
   group: data
   cancel-in-progress: false
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,10 +30,25 @@ jobs:
         env:
           TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}
         run: python pipeline/fetch.py daily
-      - name: Commit data
+      - name: Pre-registered study (first run, or on request)
+        if: ${{ hashFiles('data/etf_daily.csv') != '' && (inputs.study || hashFiles('research/results.json') == '') }}
+        run: python research/credit_timing.py
+      - name: Publish today's hash-chained signal
+        if: ${{ hashFiles('data/etf_daily.csv') != '' }}
+        run: python research/credit_timing.py --live
+      - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data
+          git add data research charts
           git diff --cached --quiet || git commit -m "data: daily refresh $(date -u +%F)"
           git push
+      - name: Live quotes (if market data available)
+        env:
+          TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}
+        run: python pipeline/fetch.py live || true
+      - run: python pipeline/build_site.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
