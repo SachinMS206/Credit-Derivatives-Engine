@@ -6,6 +6,7 @@ no code with either; only the inputs and expected outputs are taken.
 """
 from datetime import date
 
+import numpy as np
 import pytest
 
 from creditengine.cds import CDS, HazardCurve, flat_hazard_from_spread, quoted_spread_to_upfront, value
@@ -93,3 +94,22 @@ def test_isda_observation_convention_fits_markit_better(yc2009):
 
     isda, ql_style = worst(False), worst(True)
     assert isda < 0.001 and ql_style > 3 * isda
+
+
+def test_bucketed_cs01_sums_to_parallel_and_hedges():
+    from creditengine import dates as D
+    from creditengine.cds import bucketed_cs01, hedge_notionals, risk, bootstrap_hazard_curve
+    from creditengine.curves import DiscountCurve
+    td = date(2026, 12, 1)
+    yc = DiscountCurve.flat(td, 0.045)
+    mats = [D.standard_maturity(td, n) for n in (1, 3, 5, 7, 10)]
+    sp = [0.006, 0.009, 0.012, 0.0135, 0.015]
+    trade = CDS(td, D.standard_maturity(td, 6), 0.01)          # off-the-run 6y
+    bk = bucketed_cs01(trade, yc, mats, sp)
+    par = risk(trade, yc, mats, sp).cs01
+    assert sum(bk) == pytest.approx(par, rel=2e-3)            # buckets add up (to second order)
+    assert bk[2] > 0 and bk[3] > 0 and abs(bk[0]) < bk[2]      # risk sits in the 5y and 7y buckets
+    h = hedge_notionals(trade, yc, mats, sp)
+    # hedged book has (near) zero risk in every bucket
+    resid = np.array(bk) + sum(n * np.array(bucketed_cs01(CDS(td, m, s), yc, mats, sp)) for n, m, s in zip(h, mats, sp))
+    assert np.abs(resid).max() < 1e-12
