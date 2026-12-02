@@ -22,7 +22,7 @@ creditengine/
   sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
   market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
 scripts/run_all.py   reproduces every number and chart below (~6 min)
-tests/               103 tests
+tests/               104 tests
 pipeline/            data fetch (FRED, Tiingo) and dashboard build, run by GitHub Actions
 research/            pre-registration, credit-timing study, hash-chained forward log
 ```
@@ -225,9 +225,35 @@ The ensemble is the near-miss:
 
 That is the textbook profile of "promising, not proven". So it is now tracked in the hash-chained live log next to Study 1's signal, and the forward record will settle it.
 
+## 9. Study 3: a sweep of 19 signals from the literature
+
+[`PREREGISTRATION_3.md`](research/PREREGISTRATION_3.md) lists 18 published or well-motivated predictors, plus their ensemble:
+- trend at several horizons (Moskowitz–Ooi–Pedersen) and equity momentum spillover;
+- the SPY 200-day filter (Faber);
+- VIX level and term structure (Moreira–Muir, Johnson);
+- the default and term spreads (Fama–French);
+- Chicago Fed financial conditions and St. Louis Fed financial stress;
+- jobless-claims momentum, oil and the dollar;
+- the Gilchrist–Zakrajšek **excess bond premium**;
+- short-term reversal, the Halloween effect, and equity-to-credit catch-up.
+
+All use conservative publication lags. The pre-registration and code were committed before any of the new data or the **seven fresh test ETFs** (VCIT, VCSH, SJNK, FALN, SRLN, PCY, EMHY) were downloaded. Everything is deflated for **81 trials** across the three studies.
+
+![Study 3](charts/08_study3.png)
+
+**Verdict: no signal passes.** Ten of 19 beat holding hedged credit on the fresh ETFs. The leaders were 1-month trend (Sharpe 1.12 vs 0.33), 3-month equity momentum (1.07) and financial-conditions loosening (1.05), but none clears a 0.95 deflated Sharpe after 81 trials. The excess bond premium is the only one whose bootstrap CI excludes zero, and its deflated Sharpe is just 0.37.
+
+**Why they fail, from a diagnostic that is not part of the pass test** ([`results_study3_diagnostics.json`](research/results_study3_diagnostics.json)): the leaders are all *risk-off filters*, and the fresh sample starts in 2018, so most of their edge is sidestepping March 2020.
+- Without Feb–May 2020, the benchmark's fresh-ETF Sharpe rises from 0.35 to 0.97, and the leaders' advantage shrinks to about +0.1 to +0.3.
+- On LQD through 2008, 1-month trend avoided the crisis (+4% vs −20%) but then lagged from 2010 on.
+
+The **financial-conditions (NFCI) filter** is the most consistent. It beats the benchmark on the fresh and seen pools, after removing Covid, and on HYG (0.80 vs 0.61) and LQD (0.68 vs 0.38) since 2010. So it joins the hash-chained live log as a second tracked candidate.
+
+**What three studies and 81 trials add up to:** the hedged credit risk premium is real, and simply holding it at a constant risk budget is very hard to beat. What helps most is getting out ahead of crashes, and with only two or three crashes in the data no backtest can prove that skill. That's why the candidates are tracked live, not claimed.
+
 ## Data
 
-Sections 6–8 use real data: FRED and Tiingo. There is no free source of single-name CDS curves or CDX constituents, so sections 2–5 run on a **seeded synthetic market**, labelled as such:
+Sections 6–9 use real data: FRED and Tiingo. There is no free source of single-name CDS curves or CDX constituents, so sections 2–5 run on a **seeded synthetic market**, labelled as such:
 - 125 names with log-normally dispersed spreads around a CDX-IG-like level;
 - IG-shaped curves;
 - a USD swap curve;
@@ -239,7 +265,7 @@ Every function takes real quotes in the same format. The ISDA validation above u
 
 ```bash
 pip install -e ".[test]"
-pytest -q                      # 103 tests, ~30s
+pytest -q                      # 104 tests, ~30s
 python scripts/run_all.py      # every number and chart above, ~6 min
 ```
 
