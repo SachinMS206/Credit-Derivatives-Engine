@@ -6,6 +6,10 @@ on:
         description: "Re-run the full pre-registered backtest"
         type: boolean
         default: false
+      study2:
+        description: "Run pre-registered Study 2"
+        type: boolean
+        default: false
   schedule:
     - cron: "40 22 * * 1-5"   # after the US close and FRED's evening update
 permissions:
@@ -33,6 +37,9 @@ jobs:
       - name: Pre-registered study (first run, or on request)
         if: ${{ hashFiles('data/etf_daily.csv') != '' && (inputs.study || hashFiles('research/results.json') == '') }}
         run: python research/credit_timing.py
+      - name: Pre-registered Study 2 (on request)
+        if: ${{ inputs.study2 }}
+        run: python research/study2.py
       - name: Publish today's hash-chained signal
         if: ${{ hashFiles('data/etf_daily.csv') != '' }}
         run: python research/credit_timing.py --live
