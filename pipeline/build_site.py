@@ -105,6 +105,16 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                        f"<table><tr><th>Fresh books, pooled</th><th>Sharpe</th><th>Deflated SR</th><th>Max DD</th><th>Passed</th></tr>{rows2}</table>"
                        f"<img src='study2.png' alt='Study 2 strategies on the fresh books'>")
         shutil.copy(ROOT / "charts" / "07_study2.png", SITE / "study2.png")
+    s3p = ROOT / "research" / "results_study3.json"
+    if s3p.exists():
+        s3 = json.loads(s3p.read_text())
+        n_beat = sum(v["fresh_sharpe"] > v["fresh_benchmark"] for v in s3["signals"].values())
+        study2_html += (f"<h3>Study 3: 19 signals from the literature</h3><p><a href='{REPO}/blob/main/research/PREREGISTRATION_3.md'>"
+                        f"Pre-registered</a>, tested on seven more fresh credit ETFs, deflated for 81 trials. {n_beat} of 19 beat holding "
+                        f"hedged credit on the fresh ETFs, but <b>{s3['verdict']}</b>. The leaders are all risk-off filters, and most of their edge "
+                        f"is sidestepping March 2020. The most consistent, a financial-conditions (NFCI) filter, is tracked live.</p>"
+                        f"<img src='study3.png' alt='Study 3 signals vs benchmark with confidence intervals'>")
+        shutil.copy(ROOT / "charts" / "08_study3.png", SITE / "study3.png")
     log_rows = "".join(f"<tr><td>{r['date']}</td><td>{r['combined']:+.2f}</td><td>{r['target_position']:+.2f}×</td>"
                        f"<td class=h>{r['hash'][:16]}…</td></tr>" for r in reversed(log[-12:]))
     sig = log[-1] if log else None
@@ -153,7 +163,7 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 <h2>Systematic credit timing: live forward test</h2>
 <p>A pre-registered study (<a href="{REPO}/blob/main/research/PREREGISTRATION.md">committed before the data was downloaded</a>) of four signals for timing duration-hedged high-yield exposure. <b>It failed its pass criteria</b> (backtest below). Simply holding hedged HY beat every timing signal. The signal is still published and hash-chained each day, so its live record builds up and can't be edited after the fact. It is a record, not a recommendation.</p>
 {sig_html}
-<table><tr><th>Date</th><th>Combined signal</th><th>Target position</th><th>Study 2 ensemble (candidate)</th><th>SHA-256 (chained)</th></tr>{log_rows or '<tr><td colspan=5>starts with the first run</td></tr>'}</table>
+<table><tr><th>Date</th><th>Combined signal</th><th>Target position</th><th>Study 2 ensemble (candidate)</th><th>NFCI filter (candidate)</th><th>SHA-256 (chained)</th></tr>{log_rows or '<tr><td colspan=6>starts with the first run</td></tr>'}</table>
 <h3>Backtest on the pre-registered criteria</h3>
 {res_html}
 {study2_html}

@@ -167,7 +167,31 @@ def _chart(res) -> None:
     plt.close(fig)
 
 
+def diagnostics() -> dict:
+    """Post-hoc checks (NOT part of the pass criteria): how much of each edge is March 2020?"""
+    df = ct.load()
+    macro = macro_multipliers(df.index)
+    fresh = {c: returns_for(df, c, h, macro) for c, h in FRESH.items()}
+    covid = lambda r: r[~((r.index >= "2020-02-15") & (r.index <= "2020-05-31"))]  # noqa: E731
+    out = {}
+    for s in SIGNALS:
+        fr, fb = pool(fresh, s)
+        out[s] = {"name": NAMES[s], "fresh_ex_covid": ct.sharpe(covid(fr)), "bench_ex_covid": ct.sharpe(covid(fb))}
+    for c, h in (("HYG", "IEI"), ("LQD", "IEF")):
+        R = returns_for(df, c, h, macro)
+        for s in ("S01", "S03", "S09", "S14"):
+            r, b = R[s]
+            post = lambda x: x[x.index >= "2010-01-01"]  # noqa: E731
+            out[s][f"{c}_2010plus"] = [ct.sharpe(post(r)), ct.sharpe(post(b))]
+    (ct.OUT / "results_study3_diagnostics.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
 if __name__ == "__main__":
+    import sys
+    if "--diagnostics" in sys.argv:
+        print(json.dumps(diagnostics(), indent=1))
+        raise SystemExit
     r = study()
     print(r["verdict"])
     for s, v in r["signals"].items():

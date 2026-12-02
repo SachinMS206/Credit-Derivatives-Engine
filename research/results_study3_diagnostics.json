@@ -1,0 +1,129 @@
+{
+ "S01": {
+  "name": "TSMOM 1m",
+  "fresh_ex_covid": 1.2449657428515897,
+  "bench_ex_covid": 0.94590732808419,
+  "HYG_2010plus": [
+   0.3852948936745297,
+   0.6118455313442169
+  ],
+  "LQD_2010plus": [
+   0.3548834914824072,
+   0.3765753442512098
+  ]
+ },
+ "S02": {
+  "name": "TSMOM 3m",
+  "fresh_ex_covid": 1.044636920539389,
+  "bench_ex_covid": 0.9445125019527115
+ },
+ "S03": {
+  "name": "equity momentum 3m",
+  "fresh_ex_covid": 1.1656025681659292,
+  "bench_ex_covid": 0.9737231311203693,
+  "HYG_2010plus": [
+   0.686559256338828,
+   0.6118455313442169
+  ],
+  "LQD_2010plus": [
+   0.6035159767987119,
+   0.3765753442512098
+  ]
+ },
+ "S04": {
+  "name": "SPY 200d trend",
+  "fresh_ex_covid": 1.046025822111392,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S05": {
+  "name": "VIX-managed",
+  "fresh_ex_covid": 0.9595113362574632,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S06": {
+  "name": "VIX contango",
+  "fresh_ex_covid": 0.6542713816688441,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S07": {
+  "name": "default spread",
+  "fresh_ex_covid": 1.1870692948665273,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S08": {
+  "name": "term spread",
+  "fresh_ex_covid": 0.3555379151643043,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S09": {
+  "name": "NFCI loosening",
+  "fresh_ex_covid": 1.0990407814004366,
+  "bench_ex_covid": 0.9737231311203693,
+  "HYG_2010plus": [
+   0.7996093184817784,
+   0.6118455313442169
+  ],
+  "LQD_2010plus": [
+   0.6768710928332538,
+   0.3765753442512098
+  ]
+ },
+ "S10": {
+  "name": "low financial stress",
+  "fresh_ex_covid": 0.7860058820294068,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S11": {
+  "name": "jobless claims momentum",
+  "fresh_ex_covid": 0.7677888700392023,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S12": {
+  "name": "oil momentum",
+  "fresh_ex_covid": 0.8633078002943799,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S13": {
+  "name": "weak dollar",
+  "fresh_ex_covid": 0.8798083118982273,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S14": {
+  "name": "excess bond premium",
+  "fresh_ex_covid": 1.152872796031269,
+  "bench_ex_covid": 0.9737231311203693,
+  "HYG_2010plus": [
+   0.7601235343804786,
+   0.6118455313442169
+  ],
+  "LQD_2010plus": [
+   0.4156966946493952,
+   0.3765753442512098
+  ]
+ },
+ "S15": {
+  "name": "5d reversal",
+  "fresh_ex_covid": 0.5134388475518,
+  "bench_ex_covid": 0.7766903356856366
+ },
+ "S16": {
+  "name": "Halloween",
+  "fresh_ex_covid": 0.5955541023272489,
+  "bench_ex_covid": 0.9737231311203693
+ },
+ "S17": {
+  "name": "equity catch-up 5d",
+  "fresh_ex_covid": 0.44027176405265867,
+  "bench_ex_covid": 0.6012544126364998
+ },
+ "S18": {
+  "name": "equity catch-up 60d",
+  "fresh_ex_covid": 0.7356583630945661,
+  "bench_ex_covid": 0.5194688832429692
+ },
+ "S19": {
+  "name": "ensemble",
+  "fresh_ex_covid": 0.4888699337184485,
+  "bench_ex_covid": 0.5194688832429692
+ }
+}

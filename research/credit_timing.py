@@ -208,6 +208,12 @@ def live_signal() -> dict:
                                                               -MAX_GROSS, MAX_GROSS)), 4)
     except Exception:  # noqa: BLE001
         pass
+    try:  # Study 3's most consistent candidate (did not pass): NFCI financial-conditions filter
+        import study3
+        m = study3.macro_multipliers(b.index)["S09"].iloc[-1]
+        rec["study3_NFCI_target_position"] = round(float(np.clip(m * VOL_TARGET / last["vol63"], -MAX_GROSS, MAX_GROSS)), 4)
+    except Exception:  # noqa: BLE001
+        pass
     log = OUT / "forward_log.jsonl"
     lines = log.read_text().splitlines() if log.exists() else []
     prev = json.loads(lines[-1]) if lines else None
