@@ -17,7 +17,7 @@ def fake_data(tmp_path, monkeypatch):
     idx = pd.bdate_range("2008-01-01", "2026-06-30")
     n = len(idx)
     etf = {"date": idx.strftime("%Y-%m-%d")}
-    for t in ct.BOOKS["HY"] + ct.BOOKS["IG"] + ("JNK", "SPY"):
+    for t in ct.BOOKS["HY"] + ct.BOOKS["IG"] + ("JNK", "SPY", "ANGL", "BKLN", "EMB", "SHY"):
         etf[f"{t}_adj"] = 100 * np.exp(np.cumsum(rng.normal(0.0002, 0.006, n)))
         etf[f"{t}_close"] = etf[f"{t}_adj"]
     pd.DataFrame(etf).to_csv(tmp_path / "etf_daily.csv", index=False)
@@ -85,3 +85,26 @@ def test_full_study_runs(fake_data, monkeypatch):
     assert res["verdict"] in ("edge", "no robust edge")
     # random-walk data has no edge by construction
     assert res["verdict"] == "no robust edge"
+
+
+def test_study2_runs_and_turn_of_month_calendar(fake_data, monkeypatch):
+    import study2
+    monkeypatch.setattr(ct, "ROOT", fake_data)
+    (fake_data / "charts").mkdir(exist_ok=True)
+    monkeypatch.setattr(ct, "stationary_bootstrap_diff", lambda a, b, **k: (-0.1, 0.1))
+    ct.study()
+    res = study2.study()
+    assert set(res["pooled_fresh"]) == set(study2.STRATS) | {"benchmark"}
+    assert res["verdict"] == "no strategy beats holding hedged credit"   # random data
+    df = ct.load()
+    b = ct.book_frame(df, "HYG", "IEI")
+    pos = study2.raw_positions(b, df["SPY_adj"].pct_change())
+    c = pos["C_turn_of_month"]
+    per_month = c.groupby(c.index.to_period("M")).sum()
+    assert per_month.iloc[1:-1].eq(6).all()              # 3 first + 3 last trading days
+    # no look-ahead in A, B, D: scrambling the future leaves past positions unchanged
+    k = len(b) // 2
+    b2 = b.copy(); b2.iloc[k:, b2.columns.get_loc("x")] *= -5
+    pos2 = study2.raw_positions(b2, df["SPY_adj"].pct_change())
+    for s in ("A_trend", "B_vol_managed", "D_equity_catch_up"):
+        np.testing.assert_allclose(pos[s].iloc[:k].fillna(-9), pos2[s].iloc[:k].fillna(-9))
