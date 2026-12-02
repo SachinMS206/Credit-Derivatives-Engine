@@ -1,0 +1,123 @@
+"""Download market data used by the live layer and the alpha research.
+
+Sources (all free):
+* FRED (no key): Treasury constant-maturity yields, SOFR, ICE BofA IG/HY
+  option-adjusted spreads and yields (FRED keeps the last 3 years), Moody's
+  Aaa/Baa yields (long history), VIX.
+* Tiingo (TIINGO_TOKEN): daily adjusted prices for credit, Treasury and
+  equity ETFs since inception; IEX intraday quotes for the live nowcast.
+
+Run by GitHub Actions; the sandbox this was written in has no internet access.
+
+    python pipeline/fetch.py daily     # refresh FRED + Tiingo daily history
+    python pipeline/fetch.py live      # IEX quotes -> data/live_quotes.json
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import os
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data"
+
+FRED = {
+    # Treasury par (constant maturity) yields, %
+    "DGS1MO": "ust_1m", "DGS3MO": "ust_3m", "DGS6MO": "ust_6m", "DGS1": "ust_1y", "DGS2": "ust_2y",
+    "DGS3": "ust_3y", "DGS5": "ust_5y", "DGS7": "ust_7y", "DGS10": "ust_10y", "DGS20": "ust_20y",
+    "DGS30": "ust_30y",
+    "SOFR": "sofr",
+    # ICE BofA option-adjusted spreads (%), effective yields (%)
+    "BAMLC0A0CM": "ig_oas", "BAMLH0A0HYM2": "hy_oas", "BAMLC0A4CBBB": "bbb_oas",
+    "BAMLH0A1HYBB": "bb_oas", "BAMLH0A2HYB": "b_oas", "BAMLH0A3HYC": "ccc_oas",
+    "BAMLC0A0CMEY": "ig_yield", "BAMLH0A0HYM2EY": "hy_yield",
+    # Moody's seasoned corporate yields (long history), %
+    "DAAA": "moodys_aaa", "DBAA": "moodys_baa",
+    "VIXCLS": "vix",
+}
+ETFS = ["LQD", "HYG", "JNK", "IEF", "IEI", "SHY", "TLT", "SPY", "AGG"]
+UA = {"User-Agent": "credit-derivatives-engine/0.2 (github.com/SachinMS206/Credit-Derivatives-Engine)"}
+
+
+def _get(url: str, retries: int = 4) -> bytes:
+    for k in range(retries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                return r.read()
+        except Exception as e:  # noqa: BLE001
+            if k == retries - 1:
+                raise
+            print(f"retry {url[:60]}... ({e})", flush=True)
+            time.sleep(5 * (k + 1))
+    raise RuntimeError("unreachable")
+
+
+def fetch_fred() -> None:
+    cols: dict[str, dict[str, float]] = {}
+    for sid, name in FRED.items():
+        raw = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}").decode()
+        rows = list(csv.reader(io.StringIO(raw)))[1:]
+        cols[name] = {d: float(v) for d, v in rows if v not in (".", "")}
+        print(f"FRED {sid}: {len(cols[name])} obs, last {max(cols[name]) if cols[name] else '-'}", flush=True)
+    dates = sorted(set().union(*[c.keys() for c in cols.values()]))
+    with open(DATA / "fred.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["date"] + list(cols))
+        for d in dates:
+            w.writerow([d] + [cols[c].get(d, "") for c in cols])
+
+
+def fetch_tiingo_daily(token: str) -> None:
+    out = {}
+    for t in ETFS:
+        url = f"https://api.tiingo.com/tiingo/daily/{t}/prices?startDate=2002-01-01&token={token}"
+        js = json.loads(_get(url))
+        out[t] = {r["date"][:10]: (r["adjClose"], r["close"]) for r in js}
+        print(f"Tiingo {t}: {len(out[t])} days, last {max(out[t])}", flush=True)
+        time.sleep(1)
+    dates = sorted(set().union(*[v.keys() for v in out.values()]))
+    with open(DATA / "etf_daily.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["date"] + [f"{t}_adj" for t in ETFS] + [f"{t}_close" for t in ETFS])
+        for d in dates:
+            w.writerow([d] + [out[t].get(d, ("", ""))[0] for t in ETFS] + [out[t].get(d, ("", ""))[1] for t in ETFS])
+
+
+def fetch_live(token: str) -> None:
+    url = f"https://api.tiingo.com/iex/?tickers={','.join(ETFS)}&token={token}"
+    js = json.loads(_get(url))
+    quotes = {}
+    for q in js:
+        px = q.get("tngoLast") or q.get("last") or q.get("mid")
+        quotes[q["ticker"].upper()] = {"last": px, "prevClose": q.get("prevClose"),
+                                       "timestamp": q.get("timestamp")}
+    payload = {"fetched": datetime.now(timezone.utc).isoformat(timespec="seconds"), "quotes": quotes}
+    (DATA / "live_quotes.json").write_text(json.dumps(payload, indent=1))
+    print(json.dumps(payload)[:400])
+
+
+def main() -> None:
+    DATA.mkdir(exist_ok=True)
+    mode = sys.argv[1] if len(sys.argv) > 1 else "daily"
+    token = os.environ.get("TIINGO_TOKEN", "")
+    if mode == "daily":
+        fetch_fred()
+        if token:
+            fetch_tiingo_daily(token)
+        else:
+            print("TIINGO_TOKEN not set: skipping ETF history", flush=True)
+    elif mode == "live":
+        if token:
+            fetch_live(token)
+        else:
+            print("TIINGO_TOKEN not set: no live quotes", flush=True)
+
+
+if __name__ == "__main__":
+    main()
