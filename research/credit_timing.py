@@ -176,6 +176,10 @@ def _charts(all_returns) -> None:
     for x in ("2020-01-01", "2024-01-01"):
         ax.axvline(pd.Timestamp(x), color="#bbbbbb", lw=1, ls="--")
     ax.set_yscale("log")
+    from matplotlib.ticker import FuncFormatter, LogLocator
+    ax.yaxis.set_major_locator(LogLocator(base=10, subs=(0.5, 0.75, 1.0, 1.5, 2.0, 3.0)))
+    ax.yaxis.set_minor_locator(LogLocator(base=10, subs=()))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"${v:g}"))
     ax.set_title("HY (HYG hedged with IEI): growth of $1 at 10% vol, net of costs")
     ax.text(pd.Timestamp("2020-02-01"), ax.get_ylim()[1] * 0.85, "validation", color="#888888", fontsize=8)
     ax.text(pd.Timestamp("2024-02-01"), ax.get_ylim()[1] * 0.85, "holdout", color="#888888", fontsize=8)
