@@ -41,7 +41,10 @@ FRED = {
     "DAAA": "moodys_aaa", "DBAA": "moodys_baa",
     "VIXCLS": "vix",
 }
-ETFS = ["LQD", "HYG", "JNK", "IEF", "IEI", "SHY", "TLT", "SPY", "AGG", "ANGL", "BKLN", "EMB"]
+ETFS = ["LQD", "HYG", "JNK", "IEF", "IEI", "SHY", "TLT", "SPY", "AGG", "ANGL", "BKLN", "EMB",
+        "VCIT", "VCSH", "SJNK", "FALN", "SRLN", "PCY", "EMHY"]
+FRED_EXTRA = ["VXVCLS", "T10Y3M", "NFCI", "STLFSI4", "ICSA", "DCOILWTICO", "DTWEXBGS"]
+EBP_URL = "https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv"
 UA = {"User-Agent": "credit-derivatives-engine/0.2 (github.com/SachinMS206/Credit-Derivatives-Engine)"}
 
 
@@ -71,6 +74,33 @@ def fetch_fred() -> None:
         w.writerow(["date"] + list(cols))
         for d in dates:
             w.writerow([d] + [cols[c].get(d, "") for c in cols])
+
+
+def fetch_fred_extra() -> None:
+    """Study 3 signal inputs (raw FRED ids as column names) and the Gilchrist-Zakrajsek EBP."""
+    cols: dict[str, dict[str, float]] = {}
+    for sid in FRED_EXTRA:
+        raw = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}").decode()
+        rows = list(csv.reader(io.StringIO(raw)))[1:]
+        cols[sid] = {d: float(v) for d, v in rows if v not in (".", "")}
+        print(f"FRED {sid}: {len(cols[sid])} obs", flush=True)
+    dates = sorted(set().union(*[c.keys() for c in cols.values()]))
+    with open(DATA / "fred_extra.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["date"] + FRED_EXTRA)
+        for d in dates:
+            w.writerow([d] + [cols[c].get(d, "") for c in FRED_EXTRA])
+    try:
+        raw = _get(EBP_URL).decode()
+        rows = list(csv.DictReader(io.StringIO(raw)))
+        with open(DATA / "ebp.csv", "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["date", "gz_spread", "ebp"])
+            for r in rows:
+                w.writerow([r["date"][:10], r.get("gz_spread", ""), r["ebp"]])
+        print(f"EBP: {len(rows)} months, last {rows[-1]['date']}", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"EBP download failed: {e}", flush=True)
 
 
 def fetch_tiingo_daily(token: str) -> None:
@@ -108,6 +138,7 @@ def main() -> None:
     token = os.environ.get("TIINGO_TOKEN", "")
     if mode == "daily":
         fetch_fred()
+        fetch_fred_extra()
         if token:
             fetch_tiingo_daily(token)
         else:
