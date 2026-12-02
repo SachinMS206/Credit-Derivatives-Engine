@@ -1,0 +1,12 @@
+[project]
+name = "creditengine"
+version = "0.1.0"
+description = "ISDA-standard CDS pricing, CDS indices, index options and synthetic CDO tranches, with trading simulations"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "matplotlib>=3.7"]
+
+[project.optional-dependencies]
+test = ["pytest>=7", "QuantLib>=1.30"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
