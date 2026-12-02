@@ -1,0 +1,258 @@
+{
+ "run": "2026-12-02T22:06:06+00:00",
+ "books": {
+  "HY": {
+   "A_trend": {
+    "sharpe": 0.41858118424033464,
+    "max_drawdown": -0.2695649888050067,
+    "start": "2011-05-06"
+   },
+   "B_vol_managed": {
+    "sharpe": 0.36406340130025183,
+    "max_drawdown": -0.2515237308316658,
+    "start": "2011-05-06"
+   },
+   "C_turn_of_month": {
+    "sharpe": 0.22728397616365234,
+    "max_drawdown": -0.12351067399432403,
+    "start": "2011-05-06"
+   },
+   "D_equity_catch_up": {
+    "sharpe": 0.648953881947002,
+    "max_drawdown": -0.24555382413885163,
+    "start": "2011-05-06"
+   },
+   "E_ensemble": {
+    "sharpe": 0.5465143189663259,
+    "max_drawdown": -0.1902503205027003,
+    "start": "2011-05-06"
+   },
+   "benchmark": {
+    "sharpe": 0.4806827823534827,
+    "max_drawdown": -0.2618872441207445,
+    "start": "2011-05-06"
+   }
+  },
+  "IG": {
+   "A_trend": {
+    "sharpe": 0.31283597909175426,
+    "max_drawdown": -0.2793243378558956,
+    "start": "2006-08-23"
+   },
+   "B_vol_managed": {
+    "sharpe": 0.1598964498728871,
+    "max_drawdown": -0.26779705673904464,
+    "start": "2006-08-23"
+   },
+   "C_turn_of_month": {
+    "sharpe": -0.05102378834739876,
+    "max_drawdown": -0.15537756195066532,
+    "start": "2006-08-23"
+   },
+   "D_equity_catch_up": {
+    "sharpe": 0.106448209160001,
+    "max_drawdown": -0.3997307133286694,
+    "start": "2006-08-23"
+   },
+   "E_ensemble": {
+    "sharpe": 0.14628256227336503,
+    "max_drawdown": -0.2626834566154942,
+    "start": "2006-08-23"
+   },
+   "benchmark": {
+    "sharpe": 0.20287351120381375,
+    "max_drawdown": -0.3869670592012574,
+    "start": "2006-08-23"
+   }
+  },
+  "ANGL": {
+   "A_trend": {
+    "sharpe": 0.617709021019857,
+    "max_drawdown": -0.29232246295343367,
+    "start": "2016-05-11"
+   },
+   "B_vol_managed": {
+    "sharpe": 0.6523237590953425,
+    "max_drawdown": -0.1714744271368076,
+    "start": "2016-05-11"
+   },
+   "C_turn_of_month": {
+    "sharpe": 0.5757508727068534,
+    "max_drawdown": -0.13063656929830136,
+    "start": "2016-05-11"
+   },
+   "D_equity_catch_up": {
+    "sharpe": 0.8909811518624845,
+    "max_drawdown": -0.2068006540960271,
+    "start": "2016-05-11"
+   },
+   "E_ensemble": {
+    "sharpe": 0.7812766273825508,
+    "max_drawdown": -0.15583229510560337,
+    "start": "2016-05-11"
+   },
+   "benchmark": {
+    "sharpe": 0.5825188582702617,
+    "max_drawdown": -0.2923224629534339,
+    "start": "2016-05-11"
+   }
+  },
+  "BKLN": {
+   "A_trend": {
+    "sharpe": 0.5087248046315475,
+    "max_drawdown": -0.29382168238933815,
+    "start": "2015-04-02"
+   },
+   "B_vol_managed": {
+    "sharpe": 0.8628857919746815,
+    "max_drawdown": -0.12125212365472937,
+    "start": "2015-04-02"
+   },
+   "C_turn_of_month": {
+    "sharpe": 1.0547035561293725,
+    "max_drawdown": -0.07158112731190136,
+    "start": "2015-04-02"
+   },
+   "D_equity_catch_up": {
+    "sharpe": 0.635540198232273,
+    "max_drawdown": -0.3946849881578566,
+    "start": "2015-04-02"
+   },
+   "E_ensemble": {
+    "sharpe": 1.0145969764540748,
+    "max_drawdown": -0.16833731930146068,
+    "start": "2015-04-02"
+   },
+   "benchmark": {
+    "sharpe": 0.7134985177132348,
+    "max_drawdown": -0.32922969233227417,
+    "start": "2015-04-02"
+   }
+  },
+  "EMB": {
+   "A_trend": {
+    "sharpe": 0.11129721643344093,
+    "max_drawdown": -0.38822276328428296,
+    "start": "2012-01-18"
+   },
+   "B_vol_managed": {
+    "sharpe": 0.2450151199492077,
+    "max_drawdown": -0.3441935694654972,
+    "start": "2012-01-18"
+   },
+   "C_turn_of_month": {
+    "sharpe": 0.3249896869140563,
+    "max_drawdown": -0.1810619256031789,
+    "start": "2012-01-18"
+   },
+   "D_equity_catch_up": {
+    "sharpe": 0.18111097127037684,
+    "max_drawdown": -0.4091721082577623,
+    "start": "2012-01-18"
+   },
+   "E_ensemble": {
+    "sharpe": 0.25295619026770494,
+    "max_drawdown": -0.29644238820872615,
+    "start": "2012-01-18"
+   },
+   "benchmark": {
+    "sharpe": 0.25305038984276507,
+    "max_drawdown": -0.45360018933081414,
+    "start": "2012-01-18"
+   }
+  }
+ },
+ "pooled_fresh": {
+  "A_trend": {
+   "sharpe": 0.49066724430735276,
+   "benchmark_sharpe": 0.5302639487222753,
+   "deflated_sharpe": 0.23930108240721093,
+   "diff_ci95": [
+    -0.27293988662183155,
+    0.306615413769219
+   ],
+   "max_drawdown": -0.29090567377892185,
+   "criteria": {
+    "beats_benchmark_on_fresh": false,
+    "deflated_sharpe_ge_0.95": false,
+    "bootstrap_ci_excludes_zero": false,
+    "consistent_on_seen_HY_IG": false
+   },
+   "passes": false
+  },
+  "B_vol_managed": {
+   "sharpe": 0.6622679177260867,
+   "benchmark_sharpe": 0.5302639487222753,
+   "deflated_sharpe": 0.4102909389205516,
+   "diff_ci95": [
+    -0.35876004147828383,
+    0.5519849490095292
+   ],
+   "max_drawdown": -0.17103183072518835,
+   "criteria": {
+    "beats_benchmark_on_fresh": true,
+    "deflated_sharpe_ge_0.95": false,
+    "bootstrap_ci_excludes_zero": false,
+    "consistent_on_seen_HY_IG": false
+   },
+   "passes": false
+  },
+  "C_turn_of_month": {
+   "sharpe": 0.6785384636565267,
+   "benchmark_sharpe": 0.5302639487222753,
+   "deflated_sharpe": 0.4278359900064922,
+   "diff_ci95": [
+    -0.8134936599756175,
+    1.054275369103683
+   ],
+   "max_drawdown": -0.09041015121814766,
+   "criteria": {
+    "beats_benchmark_on_fresh": true,
+    "deflated_sharpe_ge_0.95": false,
+    "bootstrap_ci_excludes_zero": false,
+    "consistent_on_seen_HY_IG": false
+   },
+   "passes": false
+  },
+  "D_equity_catch_up": {
+   "sharpe": 0.6720012922544663,
+   "benchmark_sharpe": 0.5302639487222753,
+   "deflated_sharpe": 0.4237976870571968,
+   "diff_ci95": [
+    -0.10217115187455468,
+    0.32745736074259063
+   ],
+   "max_drawdown": -0.30372149958691586,
+   "criteria": {
+    "beats_benchmark_on_fresh": true,
+    "deflated_sharpe_ge_0.95": false,
+    "bootstrap_ci_excludes_zero": false,
+    "consistent_on_seen_HY_IG": false
+   },
+   "passes": false
+  },
+  "E_ensemble": {
+   "sharpe": 0.8749572807419372,
+   "benchmark_sharpe": 0.5302639487222753,
+   "deflated_sharpe": 0.6671576430307553,
+   "diff_ci95": [
+    -0.09000715645966315,
+    0.7021373744307835
+   ],
+   "max_drawdown": -0.13430118758056087,
+   "criteria": {
+    "beats_benchmark_on_fresh": true,
+    "deflated_sharpe_ge_0.95": false,
+    "bootstrap_ci_excludes_zero": false,
+    "consistent_on_seen_HY_IG": false
+   },
+   "passes": false
+  },
+  "benchmark": {
+   "sharpe": 0.5302639487222753,
+   "max_drawdown": -0.3172705748583934,
+   "start": "2016-05-11"
+  }
+ },
+ "verdict": "no strategy beats holding hedged credit"
+}
