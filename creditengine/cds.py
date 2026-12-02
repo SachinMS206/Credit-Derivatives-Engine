@@ -258,3 +258,29 @@ def risk(cds: CDS, yc: DiscountCurve, maturities: Sequence[date], spreads: Seque
     hc_n = bootstrap_hazard_curve(nxt, maturities, spreads, yc_n, cds.recovery)
     theta = value(CDS(nxt, cds.maturity, cds.coupon, cds.recovery), yc_n, hc_n).clean_pv(cds.coupon) - pv
     return CDSRisk(pv, v.par_spread(), cs01, rr01, ir01, jtd, theta)
+
+
+def bucketed_cs01(cds: CDS, yc: DiscountCurve, maturities: Sequence[date], spreads: Sequence[float],
+                  bump: float = 1e-4) -> list[float]:
+    """CS01 by curve tenor: bump one quoted spread at a time and rebootstrap.
+
+    This is what a desk hedges against: each bucket says how much of the
+    on-the-run CDS at that tenor offsets the trade's spread risk.
+    """
+    td = cds.trade_date
+    base = value(cds, yc, bootstrap_hazard_curve(td, maturities, spreads, yc, cds.recovery)).clean_pv(cds.coupon)
+    out = []
+    for i in range(len(spreads)):
+        sp = list(spreads)
+        sp[i] += bump
+        hc = bootstrap_hazard_curve(td, maturities, sp, yc, cds.recovery)
+        out.append(value(cds, yc, hc).clean_pv(cds.coupon) - base)
+    return out
+
+
+def hedge_notionals(cds: CDS, yc: DiscountCurve, maturities: Sequence[date], spreads: Sequence[float]) -> list[float]:
+    """Notionals of par CDS at each tenor that flatten every CS01 bucket (per unit notional)."""
+    bk = np.array(bucketed_cs01(cds, yc, maturities, spreads))
+    M = np.column_stack([bucketed_cs01(CDS(cds.trade_date, m, s, cds.recovery), yc, maturities, spreads)
+                         for m, s in zip(maturities, spreads)])
+    return list(np.linalg.solve(M, -bk))
