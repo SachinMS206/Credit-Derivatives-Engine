@@ -1,0 +1,185 @@
+# Credit Derivatives Engine
+
+A credit derivatives pricing and risk library written from scratch in Python. It covers:
+
+- **single-name CDS** under the ISDA Standard Model;
+- **CDS indices** (CDX / iTraxx): intrinsic value, basis and skew adjustment;
+- **index options** with front-end protection (Pedersen model);
+- **synthetic CDO tranches**: Gaussian and Student-t copulas, plus base correlation;
+- **trading simulations**: every trade fully revalued, with a P&L explain that has to close.
+
+The core library has no dependencies beyond NumPy and SciPy. QuantLib is used only in the tests, as an independent check.
+
+```
+creditengine/
+  dates.py     IMM dates, CDS2015 schedules, business-day rules, day counts
+  curves.py    ISDA discount-curve bootstrap (deposits + swaps), piecewise-flat hazard curves
+  cds.py       ISDA standard model: legs, upfront <-> spread, hazard bootstrap, CS01/RR01/IR01/JTD/theta
+  index.py     intrinsic value, index basis, skew adjustment, Pedersen index options, Black comparison
+  tranche.py   ASB recursion, Gaussian / Student-t / regime-mixture copulas, compound + base correlation, LHP
+  sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
+  market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
+scripts/run_all.py   reproduces every number and chart below (~6 min)
+tests/               94 tests
+```
+
+---
+
+## 1. Validation: does it price like the market?
+
+A pricer is only useful if it matches the numbers the market settles on. The CDS pricer is checked against three independent references:
+
+| Reference | Cases | Result |
+|---|---|---|
+| **Markit** upfront grid (5 maturities × 2 spreads × 2 recoveries, 2009 USD curve) | 20 | max error **$0.00035 on $10m** notional |
+| **ISDA** accrual-rebate test cases (cdsmodel.com) | 10 | all exact to the cent |
+| **Markit** EUR reconciliation, negative rates (2021) | 1 | −16,070.73 vs −16,070.7 |
+| **QuantLib** `IsdaCdsEngine`, random term-structured curves, dates, coupons, recoveries | 300 | max upfront difference **1.1e-15** |
+
+The discount curve is my own bootstrap of the deposits and swaps, not one taken from QuantLib. So the Markit match tests the curve construction, the schedule rules (IMM dates, step-in, T+3 settlement, the extra accrual day on the last period) and the leg integrals together.
+
+**A finding along the way.** QuantLib and the original ISDA C code disagree on one convention. For the last coupon period, QuantLib observes survival on the day before the *payment* date. The ISDA code instead sets the last accrual end to maturity + 1 and observes one day earlier, which is the *maturity date* itself (`cds.c`, `feeleg.c`).
+
+I implemented the ISDA version as the default and QuantLib's as a switch. Against Markit's grid, the ISDA convention's worst error is $0.00035, against $0.0020 for QuantLib's. Markit sides with the C code, and that comparison is a test in `tests/test_isda_reference.py`.
+
+The rest of the library is checked by construction:
+- tranches across the capital structure add up exactly to the index;
+- the 0–100% tranche doesn't depend on correlation;
+- the default-count recursion matches 200,000-path Monte Carlo, for both the Gaussian and the Student-t copula;
+- the finite-pool model converges to the Vasicek large-pool limit;
+- index-option put–call parity holds to 1e-18;
+- base correlation reprices its own inputs to 1e-13;
+- the P&L explain closes to machine precision on every simulated step.
+
+---
+
+## 2. Single name: quotes in, risk out
+
+![Single name](charts/01_single_name_curve.png)
+
+**The trade:** buy **$10m of 5y protection** with a 100bp coupon, on a name quoted at 70 / 95 / 115 / 150 / 172 / 190bp (1–10y).
+
+| | |
+|---|---|
+| Clean upfront | 2.22% of notional |
+| Cash at settlement (T+3) | $202,391 (the $222k upfront less a $20,000 accrued rebate) |
+| Risky duration | 4.45 |
+| CS01 (+1bp on every quote, curve rebootstrapped) | +$4,354 |
+| RR01 (+1% recovery, spreads held) | −$187 |
+| IR01 (+1bp rates) | −$56 |
+| Jump to default | +$5.78m |
+| Theta (1 day, curves unchanged) | −$102 |
+
+---
+
+## 3. Index, basis and index options
+
+The synthetic CDX IG portfolio has 125 names. Their **intrinsic spreads** (the index priced from its constituents) are 34.1 / 48.5 / 56.2 / 67.7bp at 3 / 5 / 7 / 10y. The index trades **1.5bp wide** of intrinsic at 5y.
+
+Before the constituent curves can be used for anything index-linked, they are **skew-adjusted**. A hazard multiplier per maturity bucket (1.029, 1.032, 1.045, 1.040) makes them reprice the index exactly at every maturity. This is the standard desk step before pricing tranches or options.
+
+![Index options](charts/02_index_options.png)
+
+**Index options** are priced with **Pedersen (2003)**. A payer exercises into long protection at the strike spread *and* collects the losses on names that default before expiry, known as front-end protection (FEP).
+
+The spread at expiry is log-normal. Its centre is solved so that the expected exercise value matches the loss-adjusted forward, including FEP. The payoff then compares that exercise value with the strike's upfront value, rather than with spreads.
+
+For a Mar-27 expiry with the index at 50bp and 45% vol:
+
+| ATM (50bp strike) | Pedersen | Black on spread |
+|---|---|---|
+| Payer | **30.0bp** | 20.7bp |
+| Receiver | **15.0bp** | 20.7bp |
+
+The naive Black model misprices the at-the-money payer by about a third. Two things drive it:
+- **Front-end protection** is worth 14.6bp.
+- **The adjusted forward is 53.5bp, not 50bp.** The index forward needs adjusting because coupons are fixed and the strike is set in spread, not upfront.
+
+Put–call parity holds to 1e-18 at every strike.
+
+---
+
+## 4. Tranches and the correlation skew
+
+![Base correlation](charts/03_base_correlation.png)
+
+**The market:** tranche prices come from a Gaussian copula with two regimes (calm, ρ = 0.15, 90% weight; stressed, ρ = 0.85, 10% weight). Every name keeps its own marginal default probability, so the index is still repriced exactly. Results at a 100bp running coupon:
+
+| Tranche | Upfront | Base corr. | Compound corr. |
+|---|---|---|---|
+| 0–3% | 46.6% | 20.2% | 20.2% |
+| 3–7% | 8.5% | 22.8% | **no solution** |
+| 7–15% | −2.8% | 33.2% | 17.6% |
+| 15–100% | −4.7% | – | – |
+
+What this shows:
+- **Base correlation slopes upward.** The market's fat loss tail can't be fitted with a single Gaussian correlation. The right-hand chart shows the stressed regime's second hump at 20–25% loss.
+- **Compound correlation has no solution for the 3–7% mezzanine.** No flat correlation reprices it. This is the classic failure that made desks switch to base correlation.
+- **Bespoke tranches priced off interpolated base correlation are close but not exact.** A 5–10% tranche is off by 2.3bp of notional and a 10–15% tranche by 10.7bp. That error is the model risk of the standard method.
+- **A Student-t copula (ν = 5) does *not* produce the skew.** Its base correlation is flat at about 39–40%, because its tail dependence fattens both ends of the distribution. A stressed-regime model does better. I expected the t-copula to work; the numbers said otherwise.
+
+---
+
+## 5. Trading simulations
+
+### 5a. One curve trade, two hedge ratios
+
+The trade **sells 10y protection and buys 5y protection** on a 150bp name: a curve flattener. It is simulated for one year with weekly full ISDA revaluation, 1,000 paths, stochastic spreads (log-OU, 50% vol) and random default.
+
+![Curve trade](charts/04_curve_trade.png)
+
+| | CS01-neutral | JTD-neutral |
+|---|---|---|
+| 5y / 10y notional | $20.1m / $10m | $10m / $10m |
+| Mean P&L | −$140k | −$27k |
+| Stdev | $538k | $297k |
+| 1% VaR / ES | $291k / $291k | $794k / $927k |
+| Mean P&L if no default / if default | −$185k / **+$6.2m** | −$30k / +$0.45m |
+| Carry / spread delta / convexity / default | −$203k / −$4k / +$23k / +$44k | −$11k / +$21k / −$41k / +$4k |
+
+**The point:** "hedged" means different things. Neutralising CS01 kills spread risk, but leaves the book net long $10m of protection. It pays about $200k a year of negative carry and roll-down for a jump-to-default windfall. Neutralising jump-to-default instead removes the default risk and nearly all the carry, but leaves spread and curve risk. A trader has to choose which risk they want to hold.
+
+The P&L attribution (carry, delta, convexity, default) is checked against full revaluation on every weekly step of every path. The maximum error is 0.
+
+### 5b. Delta-hedged equity tranche: the desk risk report
+
+The book is **long $10m of 0–3% equity protection**, delta-hedged by selling **13.7×** that notional of index protection. It is revalued under combined index-spread shocks and idiosyncratic defaults (the widest names default first):
+
+![Tranche hedge grid](charts/05_tranche_hedge_grid.png)
+
+The grid reads like an options book:
+- **Short gamma.** The delta hedge holds for small moves but loses on large moves either way (−$392k at −50%, −$964k at +100%). Equity protection can't pay more than 100%, so its value is concave in spreads.
+- **Long idiosyncratic default.** Each early default makes about $0.5m, because the equity tranche absorbs the whole loss while the index hedge pays out only 1/125 of it.
+- **Positive carry.** The book earns **+$65k per quarter** if nothing happens.
+- **Short correlation.** Correlation up 5 points costs **−$361k**.
+
+This is the 2005 "correlation crisis" trade seen from the other side.
+
+---
+
+## Data
+
+There is no free source of single-name CDS curves or CDX constituents, so the examples run on a **seeded synthetic market**, labelled as such:
+- 125 names with log-normally dispersed spreads around a CDX-IG-like level;
+- IG-shaped curves;
+- a USD swap curve;
+- a regime-mixture tranche market.
+
+Every function takes real quotes in the same format. The ISDA validation above uses real published Markit and ISDA data.
+
+## Run it
+
+```bash
+pip install -e ".[test]"
+pytest -q                      # 94 tests, ~20s
+python scripts/run_all.py      # every number and chart above, ~6 min
+```
+
+## References
+
+- ISDA CDS Standard Model, v1.8.x (cdsmodel.com); Markit, *CDS Standard Model* documentation
+- O'Kane, D. (2008), *Modelling Single-name and Multi-name Credit Derivatives*, Wiley
+- Pedersen, C. (2003), *Valuation of Portfolio Credit Default Swaptions*, Lehman Brothers
+- Andersen, L., Sidenius, J., Basu, S. (2003), "All your hedges in one basket", *Risk*
+- Li, D. (2000), "On default correlation: a copula function approach", *Journal of Fixed Income*
+- White, R. (2013), *The Pricing and Risk Management of Credit Default Swaps, with a Focus on the ISDA Model*, OpenGamma
