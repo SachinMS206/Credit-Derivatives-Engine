@@ -41,7 +41,7 @@ FRED = {
     "DAAA": "moodys_aaa", "DBAA": "moodys_baa",
     "VIXCLS": "vix",
 }
-ETFS = ["LQD", "HYG", "JNK", "IEF", "IEI", "SHY", "TLT", "SPY", "AGG"]
+ETFS = ["LQD", "HYG", "JNK", "IEF", "IEI", "SHY", "TLT", "SPY", "AGG", "ANGL", "BKLN", "EMB"]
 UA = {"User-Agent": "credit-derivatives-engine/0.2 (github.com/SachinMS206/Credit-Derivatives-Engine)"}
 
 
