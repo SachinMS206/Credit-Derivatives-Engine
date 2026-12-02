@@ -10,3 +10,10 @@ test = ["pytest>=7", "QuantLib>=1.30"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["creditengine"]
