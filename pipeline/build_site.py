@@ -1,0 +1,165 @@
+"""Build the static dashboard (GitHub Pages) from data/ and research/.
+
+    python pipeline/build_site.py   -> site/index.html, site/live.json, site/*.png
+"""
+from __future__ import annotations
+
+import html
+import json
+import shutil
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import matplotlib  # noqa: E402
+matplotlib.use("Agg")
+import matplotlib.dates  # noqa: E402
+import matplotlib.pyplot as plt  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from creditengine.live import build_live  # noqa: E402
+
+SITE = ROOT / "site"
+REPO = "https://github.com/SachinMS206/Credit-Derivatives-Engine"
+BLUE, ORANGE, GREY = "#257de0", "#f47230", "#666666"
+plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": "#e6e6e6",
+                     "font.size": 9.5, "figure.dpi": 140, "legend.frameon": False, "lines.linewidth": 1.8})
+
+
+def charts(live: dict) -> None:
+    fig, ax = plt.subplots(1, 2, figsize=(9.5, 3.1))
+    for k, a, c in (("IG", ax[0], BLUE), ("HY", ax[1], ORANGE)):
+        h = pd.DataFrame(live[k]["history"], columns=["d", "v"])
+        a.plot(pd.to_datetime(h["d"]), h["v"], color=c)
+        a.set_title(f"ICE BofA US {'IG' if k == 'IG' else 'HY'} OAS (bp)")
+        loc = matplotlib.dates.AutoDateLocator(maxticks=6)
+        a.xaxis.set_major_locator(loc)
+        a.xaxis.set_major_formatter(matplotlib.dates.ConciseDateFormatter(loc))
+    fig.tight_layout(); fig.savefig(SITE / "spreads.png", bbox_inches="tight"); plt.close(fig)
+    fig, ax = plt.subplots(figsize=(4.6, 3.1))
+    z = live["zero_rates_pct"]
+    ax.plot([int(t) for t in z], list(z.values()), "o-", color=BLUE, label="Zero (bootstrapped)")
+    par = {1: "ust_1y", 2: "ust_2y", 3: "ust_3y", 5: "ust_5y", 7: "ust_7y", 10: "ust_10y", 20: "ust_20y", 30: "ust_30y"}
+    ax.plot(list(par), [live["treasury_par_pct"].get(v) for v in par.values()], "s--", color=GREY, label="Par (CMT)")
+    ax.set_xlabel("Years"); ax.set_ylabel("%"); ax.set_title(f"US Treasury curve, {live['curve_date']}"); ax.legend()
+    fig.tight_layout(); fig.savefig(SITE / "curve.png", bbox_inches="tight"); plt.close(fig)
+
+
+def f(x, nd=1, suffix=""):
+    if x is None:
+        return "–"
+    return f"{x:,.{nd}f}{suffix}"
+
+
+def page(live: dict, research: dict | None, log: list[dict]) -> str:
+    def contract_rows(k):
+        c = live[k]["contract"]
+        return (f"<tr><td>{k}</td><td>{f(live[k]['spread_used_bp'])}</td><td>{c['coupon_bp']}</td>"
+                f"<td>{f(c['upfront_pct'], 2, '%')}</td><td>{f(c['price'], 2)}</td><td>{f(c['risky_duration'], 2)}</td>"
+                f"<td>${f(c['cs01_per_10mm'], 0)}</td><td>${f(c['jtd_per_10mm'] / 1e6, 2)}m</td>"
+                f"<td>{f(c['default_prob_5y'] * 100, 1, '%')}</td></tr>")
+
+    def option_rows(k):
+        o = live[k]["contract"]["options"]
+        return "".join(f"<tr><td>{k}</td><td>{f(r['strike_bp'])}</td><td>{f(r['payer_bp'])}</td><td>{f(r['receiver_bp'])}</td></tr>"
+                       for r in o["rows"])
+
+    def nowcast(k):
+        n = live[k]["nowcast"]
+        if not n:
+            return f"<tr><td>{k}</td><td colspan=5>waiting for ETF data</td></tr>"
+        mv = "–" if n.get("move_bp") is None else f"{n['move_bp']:+.1f}"
+        return (f"<tr><td>{k}</td><td>{f(n['close_oas_bp'])} <span class=m>({n['close_date']})</span></td>"
+                f"<td>{mv}</td><td><b>{f(n.get('live_oas_bp'))}</b></td><td>{n['beta_credit']:+.1f} / {n['beta_rates']:+.1f}</td>"
+                f"<td>{n['r2_oos']:.2f}</td></tr>")
+
+    res_html = "<p class=m>The study runs once the ETF history has been downloaded.</p>"
+    if research:
+        hy = research["books"]["HY"]["strategies"]
+        rows = ""
+        for name in ("combined", "benchmark", "equity_momentum", "credit_momentum", "vol_regime", "value"):
+            s = hy[name]
+            p = s["periods"]
+            rows += (f"<tr><td>{name.replace('_', ' ')}</td><td>{p['development']['sharpe']:.2f}</td>"
+                     f"<td>{p['validation']['sharpe']:.2f}</td><td>{p['holdout']['sharpe']:.2f}</td>"
+                     f"<td>{s['full_sharpe']:.2f}</td><td>{s['deflated_sharpe']:.2f}</td><td>{s['max_drawdown'] * 100:.1f}%</td></tr>")
+        checks = "".join(f"<li>{'✅' if v else '❌'} {html.escape(k.replace('_', ' '))}</li>" for k, v in research["pass_criteria"].items())
+        res_html = (f"<p>Verdict on the pre-registered criteria: <b>{research['verdict']}</b>.</p><ul class=checks>{checks}</ul>"
+                    f"<table><tr><th>HY (HYG vs IEI)</th><th>Dev Sharpe</th><th>Validation</th><th>Holdout</th><th>Full</th>"
+                    f"<th>Deflated SR</th><th>Max DD</th></tr>{rows}</table>"
+                    f"<img src='credit_timing.png' alt='Growth of $1 for each HY strategy'>")
+    log_rows = "".join(f"<tr><td>{r['date']}</td><td>{r['combined']:+.2f}</td><td>{r['target_position']:+.2f}×</td>"
+                       f"<td class=h>{r['hash'][:16]}…</td></tr>" for r in reversed(log[-12:]))
+    sig = log[-1] if log else None
+    sig_html = (f"<p>Latest HY signal ({sig['date']}): <b>{sig['combined']:+.2f}</b>, so the target is "
+                f"<b>{sig['target_position']:+.2f}×</b> duration-hedged HYG at 10% vol. "
+                f"Components: " + ", ".join(f"{k.replace('_', ' ')} {v:+.2f}" for k, v in sig["signals"].items()) + ".</p>") if sig else ""
+    r = live["ratings_oas_bp"]
+    tp = live["treasury_par_pct"]
+    gen = datetime.fromisoformat(live["generated"]).strftime("%d %b %Y %H:%M UTC")
+    return f"""<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Credit Derivatives Engine: live</title><style>
+body{{font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#191919;max-width:1040px;margin:0 auto;padding:24px 18px 60px;background:#fbfbfa}}
+h1{{font-size:26px;margin:0}} h2{{font-size:18px;margin:34px 0 8px;border-bottom:1px solid #e4e4e4;padding-bottom:4px}}
+.m{{color:#6b6b6b;font-size:13px}} .strip{{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:14px}}
+.k{{background:#fff;border:1px solid #e6e6e6;border-radius:8px;padding:8px 10px}} .k b{{display:block;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}}
+.k span{{font-size:12px;color:#6b6b6b}} table{{border-collapse:collapse;width:100%;background:#fff;font-variant-numeric:tabular-nums;font-size:14px;margin:8px 0}}
+th,td{{border-bottom:1px solid #eee;padding:6px 8px;text-align:right}} th:first-child,td:first-child{{text-align:left}} th{{font-weight:600;color:#444;font-size:13px}}
+img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;margin:6px 0}} .row{{display:grid;grid-template-columns:2fr 1fr;gap:12px}}
+.h{{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#666}} .note{{background:#f3f6fb;border-left:3px solid #257de0;padding:8px 12px;font-size:13.5px}}
+.checks{{list-style:none;padding:0}} a{{color:#1f63b8}} @media(max-width:720px){{.row{{grid-template-columns:1fr}}}}
+</style></head><body>
+<h1>Credit Derivatives Engine: live</h1>
+<p class=m>Updated {gen} · rates and spreads as of {live['curve_date']} / {live['IG']['oas_date']} · <a href="{REPO}">source and validation on GitHub</a></p>
+<div class=strip>
+<div class=k><span>IG OAS</span><b>{f(live['IG']['spread_used_bp'], 0)}bp</b><span>{live['IG']['percentile_3y'] * 100:.0f}th pct, 3y</span></div>
+<div class=k><span>HY OAS</span><b>{f(live['HY']['spread_used_bp'], 0)}bp</b><span>{live['HY']['percentile_3y'] * 100:.0f}th pct, 3y</span></div>
+<div class=k><span>BBB / BB</span><b>{f(r['BBB'], 0)} / {f(r['BB'], 0)}</b><span>bp</span></div>
+<div class=k><span>B / CCC</span><b>{r['B']:.0f} / {r['CCC']:.0f}</b><span>bp</span></div>
+<div class=k><span>UST 2y / 10y</span><b>{f(tp.get('ust_2y'), 2)} / {f(tp.get('ust_10y'), 2)}</b><span>%</span></div>
+<div class=k><span>SOFR</span><b>{f(live['sofr_pct'], 2)}%</b><span>overnight</span></div>
+<div class=k><span>VIX</span><b>{f(live['vix'], 1)}</b><span>close</span></div>
+<div class=k><span>Baa − 10y</span><b>{f(live['baa_minus_10y_bp'], 0)}bp</b><span>Moody's</span></div>
+</div>
+
+<h2>Intraday spread nowcast</h2>
+<p>The ICE spreads are marked once a day. The credit ETFs trade all day, so the engine regresses daily spread changes on same-day credit-ETF and Treasury-ETF returns, then moves the last official spread by today's ETF returns.</p>
+<table><tr><th>Index</th><th>Last close</th><th>Move today (bp)</th><th>Nowcast</th><th>β credit / β rates (bp per 1%)</th><th>Out-of-sample R²</th></tr>{nowcast('IG')}{nowcast('HY')}</table>
+
+<h2>Live pricing through the ISDA engine</h2>
+<p class=note>OAS is a cash-bond spread, not a CDS quote, and there is no free CDX feed. So these are hypothetical 5y index contracts quoted at the live spread, at standard coupons (IG 100bp, R=40%; HY 500bp, R=30%), discounted on the bootstrapped Treasury curve. The pricing is the same ISDA code that reconciles to Markit to $0.0004 on $10m.</p>
+<table><tr><th>Contract</th><th>Spread (bp)</th><th>Coupon</th><th>Upfront</th><th>Price</th><th>Risky dur.</th><th>CS01 / $10m</th><th>JTD / $10m</th><th>5y default prob.</th></tr>{contract_rows('IG')}{contract_rows('HY')}</table>
+<p class=m>Index options (Pedersen model, expiry {live['IG']['contract']['options']['expiry']}, vol = 3m realised spread vol: IG {live['IG']['realised_vol_3m'] * 100:.0f}%, HY {live['HY']['realised_vol_3m'] * 100:.0f}%), premium in bp upfront:</p>
+<table><tr><th>Contract</th><th>Strike (bp)</th><th>Payer</th><th>Receiver</th></tr>{option_rows('IG')}{option_rows('HY')}</table>
+<div class=row><img src="spreads.png" alt="IG and HY spread history"><img src="curve.png" alt="Treasury curve"></div>
+
+<h2>Systematic credit timing: live forward test</h2>
+<p>A pre-registered study (<a href="{REPO}/blob/main/research/PREREGISTRATION.md">committed before the data was downloaded</a>) of four signals for timing duration-hedged high-yield exposure. Each trading day the signal is published and hash-chained, so the forward record can't be edited after the fact.</p>
+{sig_html}
+<table><tr><th>Date</th><th>Combined signal</th><th>Target position</th><th>SHA-256 (chained)</th></tr>{log_rows or '<tr><td colspan=4>starts with the first run</td></tr>'}</table>
+<h3>Backtest on the pre-registered criteria</h3>
+{res_html}
+<p class=m>Data: FRED (Treasury yields, SOFR, ICE BofA spreads, Moody's, VIX) and Tiingo (ETF prices). Not investment advice.</p>
+</body></html>"""
+
+
+def main() -> None:
+    SITE.mkdir(exist_ok=True)
+    live = build_live()
+    (SITE / "live.json").write_text(json.dumps({k: v for k, v in live.items()}, default=str))
+    charts(live)
+    rp = ROOT / "research" / "results.json"
+    research = json.loads(rp.read_text()) if rp.exists() else None
+    lp = ROOT / "research" / "forward_log.jsonl"
+    log = [json.loads(x) for x in lp.read_text().splitlines()] if lp.exists() else []
+    if (ROOT / "charts" / "06_credit_timing.png").exists():
+        shutil.copy(ROOT / "charts" / "06_credit_timing.png", SITE / "credit_timing.png")
+    (SITE / "index.html").write_text(page(live, research, log))
+    print("site built", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+
+
+if __name__ == "__main__":
+    main()
