@@ -91,6 +91,20 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                     f"<table><tr><th>HY (HYG vs IEI)</th><th>Dev Sharpe</th><th>Validation</th><th>Holdout</th><th>Full</th>"
                     f"<th>Deflated SR</th><th>Max DD</th></tr>{rows}</table>"
                     f"<img src='credit_timing.png' alt='Growth of $1 for each HY strategy'>")
+    study2_html = ""
+    s2p = ROOT / "research" / "results_study2.json"
+    if s2p.exists():
+        s2 = json.loads(s2p.read_text())
+        rows2 = "".join(f"<tr><td>{k.replace('_', ' ')}</td><td>{v['sharpe']:.2f}</td><td>{v.get('deflated_sharpe', float('nan')):.2f}</td>"
+                        f"<td>{v['max_drawdown'] * 100:.0f}%</td><td>{'✅' if v.get('passes') else ('–' if k == 'benchmark' else '❌')}</td></tr>"
+                        for k, v in s2["pooled_fresh"].items())
+        study2_html = (f"<h3>Study 2: can anything beat holding hedged credit?</h3><p>Five strategies that keep the carry, "
+                       f"<a href='{REPO}/blob/main/research/PREREGISTRATION_2.md'>pre-registered</a> and tested on three ETFs "
+                       f"nobody had looked at (fallen angels ANGL, loans BKLN, EM debt EMB), deflated for all 43 trials. "
+                       f"Verdict: <b>{s2['verdict']}</b>. The ensemble is the near-miss, and its position is tracked in the live log above.</p>"
+                       f"<table><tr><th>Fresh books, pooled</th><th>Sharpe</th><th>Deflated SR</th><th>Max DD</th><th>Passed</th></tr>{rows2}</table>"
+                       f"<img src='study2.png' alt='Study 2 strategies on the fresh books'>")
+        shutil.copy(ROOT / "charts" / "07_study2.png", SITE / "study2.png")
     log_rows = "".join(f"<tr><td>{r['date']}</td><td>{r['combined']:+.2f}</td><td>{r['target_position']:+.2f}×</td>"
                        f"<td class=h>{r['hash'][:16]}…</td></tr>" for r in reversed(log[-12:]))
     sig = log[-1] if log else None
@@ -139,9 +153,10 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 <h2>Systematic credit timing: live forward test</h2>
 <p>A pre-registered study (<a href="{REPO}/blob/main/research/PREREGISTRATION.md">committed before the data was downloaded</a>) of four signals for timing duration-hedged high-yield exposure. <b>It failed its pass criteria</b> (backtest below). Simply holding hedged HY beat every timing signal. The signal is still published and hash-chained each day, so its live record builds up and can't be edited after the fact. It is a record, not a recommendation.</p>
 {sig_html}
-<table><tr><th>Date</th><th>Combined signal</th><th>Target position</th><th>SHA-256 (chained)</th></tr>{log_rows or '<tr><td colspan=4>starts with the first run</td></tr>'}</table>
+<table><tr><th>Date</th><th>Combined signal</th><th>Target position</th><th>Study 2 ensemble (candidate)</th><th>SHA-256 (chained)</th></tr>{log_rows or '<tr><td colspan=5>starts with the first run</td></tr>'}</table>
 <h3>Backtest on the pre-registered criteria</h3>
 {res_html}
+{study2_html}
 <p class=m>Data: FRED (Treasury yields, SOFR, ICE BofA spreads, Moody's, VIX) and Tiingo (ETF prices). Not investment advice.</p>
 </body></html>"""
 
