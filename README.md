@@ -251,6 +251,17 @@ The **financial-conditions (NFCI) filter** is the most consistent. It beats the 
 
 **What three studies and 81 trials add up to:** the hedged credit risk premium is real, and simply holding it at a constant risk budget is very hard to beat. What helps most is getting out ahead of crashes, and with only two or three crashes in the data no backtest can prove that skill. That's why the candidates are tracked live, not claimed.
 
+## 10. Trade 1: using the pricer to size a live relative-value trade
+
+The studies above ask whether a *signal* works. This asks the trader's question: given a view, how do you put it on and size it? [Trade 1](research/TRADE_1.md) is a single pre-registered, beta-neutral **CDX HY vs IG compression** trade:
+
+* **Setup.** After the late-November 2026 risk-off move, the residual `X = HY OAS − 3.67 × IG OAS` stood at +6.7bp versus a 3-year median of −13.6bp (σ 14.5bp, 92nd percentile). With the VIX back to 18.5, the view is that HY retraces its excess widening relative to IG.
+* **Position.** Sell $10m CDX HY 5y protection (500bp coupon) and buy CDX IG 5y protection sized so that IG CS01 = 3.67 × HY CS01, both computed by this engine at entry (about $4.1k/bp HY against $15k/bp IG, roughly $32-34m IG notional). Net carry is positive.
+* **Rules.** Frozen and hashed before entry: enter at the first close on or after 7 December 2026; target X ≤ −13.6bp; stop one σ against; 60-trading-day time stop.
+* **Tracking.** [`research/trade_tracker.py`](research/trade_tracker.py) reprices both legs through the ISDA engine every weekday (quoted spread → upfront, Treasury curve rebuilt daily, Act/360 coupon accrual) and publishes status and P&L to [`research/trade_1.json`](research/trade_1.json) and the live dashboard. It refuses to run if the registered parameters have been edited.
+
+It is a paper trade on ICE OAS proxies rather than dealer CDX quotes, and one trade is not evidence of skill; the point is the workflow from view to CS01-based sizing to rule-based risk management, with the record kept honestly whichever way it goes.
+
 ## Data
 
 Sections 6–9 use real data: FRED and Tiingo. There is no free source of single-name CDS curves or CDX constituents, so sections 2–5 run on a **seeded synthetic market**, labelled as such:

@@ -50,6 +50,8 @@ jobs:
       - name: Publish today's hash-chained signal
         if: ${{ hashFiles('data/etf_daily.csv') != '' }}
         run: python research/credit_timing.py --live
+      - name: Mark pre-registered Trade 1 (CDX HY vs IG)
+        run: python research/trade_tracker.py
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
