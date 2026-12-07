@@ -1,0 +1,22 @@
+{
+  "trade": "Trade 1: beta-neutral CDX HY vs IG compression",
+  "params_sha256": "920a0dc1c28a5ffb2bb040c1b2506ca2637a576ac0846b15c8bbbb9e58771270",
+  "params": {
+    "registered": "2026-12-07",
+    "beta": 3.67,
+    "void_below_X_bp": -6.4,
+    "target_X_bp": -13.6,
+    "stop_offset_bp": 14.5,
+    "time_stop_trading_days": 60,
+    "hy_notional": 10000000,
+    "hy_coupon_bp": 500,
+    "ig_coupon_bp": 100,
+    "spread_source": "ICE BofA US IG and HY OAS (FRED BAMLC0A0CM, BAMLH0A0HYM2) as quoted-spread proxies",
+    "tenor_years": 5,
+    "hy_side": "sell protection",
+    "ig_side": "buy protection, CS01 = beta x HY CS01"
+  },
+  "latest_date": "2026-12-03",
+  "latest_X_bp": 6.69,
+  "status": "AWAITING_ENTRY"
+}
