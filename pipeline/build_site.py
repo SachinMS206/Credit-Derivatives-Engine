@@ -46,6 +46,31 @@ def charts(live: dict) -> None:
     ax.plot(list(par), [live["treasury_par_pct"].get(v) for v in par.values()], "s--", color=GREY, label="Par (CMT)")
     ax.set_xlabel("Years"); ax.set_ylabel("%"); ax.set_title(f"US Treasury curve, {live['curve_date']}"); ax.legend()
     fig.tight_layout(); fig.savefig(SITE / "curve.png", bbox_inches="tight"); plt.close(fig)
+    og_card(live)
+
+
+def og_card(live: dict) -> None:
+    """1200x627 link-preview image (LinkedIn, X, Slack) with the live IG/HY spread history."""
+    fig = plt.figure(figsize=(12, 6.27), dpi=100, facecolor="#ffffff")
+    fig.text(0.05, 0.86, "Credit Derivatives Engine", fontsize=34, weight="bold", color="#191919")
+    fig.text(0.05, 0.79, "ISDA CDS · CDX indices · index options · CDO tranches · live in Python",
+             fontsize=16, color="#555555")
+    ig, hy = live["IG"], live["HY"]
+    fig.text(0.05, 0.71, f"IG {ig['spread_used_bp']:.0f}bp   HY {hy['spread_used_bp']:.0f}bp   (ICE BofA OAS, {ig['oas_date']})",
+             fontsize=15, color="#257de0", weight="bold")
+    ax_ig = fig.add_axes([0.05, 0.12, 0.42, 0.5])
+    ax_hy = fig.add_axes([0.54, 0.12, 0.42, 0.5])
+    for k, a, c in (("IG", ax_ig, BLUE), ("HY", ax_hy, ORANGE)):
+        h = pd.DataFrame(live[k]["history"], columns=["d", "v"])
+        a.plot(pd.to_datetime(h["d"]), h["v"], color=c, lw=2.2)
+        a.set_title(f"{k} OAS (bp), 3 years", fontsize=13, loc="left")
+        loc = matplotlib.dates.AutoDateLocator(maxticks=5)
+        a.xaxis.set_major_locator(loc)
+        a.xaxis.set_major_formatter(matplotlib.dates.ConciseDateFormatter(loc))
+        a.tick_params(labelsize=11)
+    fig.text(0.96, 0.03, "sachinms206.github.io/Credit-Derivatives-Engine", fontsize=12, color="#888888", ha="right")
+    fig.savefig(SITE / "og.png", dpi=100, facecolor="#ffffff")
+    plt.close(fig)
 
 
 def f(x, nd=1, suffix=""):
@@ -148,7 +173,15 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
     tp = live["treasury_par_pct"]
     gen = datetime.fromisoformat(live["generated"]).strftime("%d %b %Y %H:%M UTC")
     return f"""<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Credit Derivatives Engine: live</title><style>
+<title>Credit Derivatives Engine: live</title>
+<meta name=description content="ISDA CDS, CDX, index option and tranche pricing in Python, validated against Markit and QuantLib, pricing live Treasury and ICE IG/HY spreads.">
+<meta property="og:title" content="Credit Derivatives Engine: live">
+<meta property="og:description" content="ISDA CDS, CDX, index option and tranche pricing in Python, validated against Markit and QuantLib, pricing live Treasury and ICE IG/HY spreads.">
+<meta property="og:image" content="https://sachinms206.github.io/Credit-Derivatives-Engine/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="627">
+<meta property="og:url" content="https://sachinms206.github.io/Credit-Derivatives-Engine/">
+<meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<style>
 body{{font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#191919;max-width:1040px;margin:0 auto;padding:24px 18px 60px;background:#fbfbfa}}
 h1{{font-size:26px;margin:0}} h2{{font-size:18px;margin:34px 0 8px;border-bottom:1px solid #e4e4e4;padding-bottom:4px}}
 .m{{color:#6b6b6b;font-size:13px}} .strip{{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:14px}}
