@@ -121,6 +121,29 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
     sig_html = (f"<p>Latest HY signal ({sig['date']}): <b>{sig['combined']:+.2f}</b>, so the target is "
                 f"<b>{sig['target_position']:+.2f}×</b> duration-hedged HYG at 10% vol. "
                 f"Components: " + ", ".join(f"{k.replace('_', ' ')} {v:+.2f}" for k, v in sig["signals"].items()) + ".</p>") if sig else ""
+    tj = ROOT / "research" / "trade_1.json"
+    trade_html = ""
+    if tj.exists():
+        t = json.loads(tj.read_text())
+        intro = (f"<p>A single <a href='{REPO}/blob/main/research/TRADE_1.md'>pre-registered</a> relative-value trade, sized with this "
+                 "engine's CS01s: <b>sell $10m CDX HY 5y protection, buy beta-weighted CDX IG 5y protection</b> (IG CS01 = 3.67 × HY CS01), "
+                 "betting that HY retraces its excess widening versus IG. Rules (entry, target, stop, 60-day time stop) were frozen and hashed "
+                 f"before entry (<span class=h>{t['params_sha256'][:16]}…</span>). Paper trade; spreads proxied by ICE OAS, so P&L is illustrative.</p>")
+        if t["status"] == "AWAITING_ENTRY":
+            body = (f"<p><b>Awaiting entry</b>: enters at the first spread observation dated on or after {t['params']['registered']}. "
+                    f"Latest residual X = HY − 3.67 × IG = <b>{t['latest_X_bp']:+.1f}bp</b> ({t['latest_date']}); "
+                    f"target {t['params']['target_X_bp']:+.1f}bp, stop entry + {t['params']['stop_offset_bp']}bp.</p>")
+        elif t["status"] == "VOID":
+            body = f"<p><b>Void</b>: X at entry ({t['entry_X_bp']:+.1f}bp on {t['entry_date']}) was below the registered threshold.</p>"
+        else:
+            st = "Open" if t["status"] == "OPEN" else f"Closed ({t['exit_reason']})"
+            body = (f"<table><tr><th>Status</th><th>Entry</th><th>X entry / now (bp)</th><th>Target / stop (bp)</th><th>IG notional</th>"
+                    f"<th>CS01 HY / IG</th><th>Net carry / yr</th><th>P&L (incl. carry)</th></tr><tr><td>{st}</td><td>{t['entry_date']}</td>"
+                    f"<td>{t['entry_X_bp']:+.1f} / {t['series'][-1]['X_bp']:+.1f}</td><td>{t['target_X_bp']:+.1f} / {t['stop_X_bp']:+.1f}</td>"
+                    f"<td>${t['ig_notional'] / 1e6:,.1f}m</td><td>${t['hy_cs01_usd']:,} / ${t['ig_cs01_usd']:,}</td>"
+                    f"<td>${t['net_carry_usd_per_year']:,}</td><td><b>${t['pnl_usd']:,}</b> ({t['last_mark']})</td></tr></table>"
+                    "<img src='trade1.png' alt='Trade 1 residual and P&L'>")
+        trade_html = "<h2>Trade 1: CDX HY vs IG compression (live paper trade)</h2>" + intro + body
     r = live["ratings_oas_bp"]
     tp = live["treasury_par_pct"]
     gen = datetime.fromisoformat(live["generated"]).strftime("%d %b %Y %H:%M UTC")
@@ -160,6 +183,7 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 <table><tr><th>Contract</th><th>Strike (bp)</th><th>Payer</th><th>Receiver</th></tr>{option_rows('IG')}{option_rows('HY')}</table>
 <div class=row><img src="spreads.png" alt="IG and HY spread history"><img src="curve.png" alt="Treasury curve"></div>
 
+{trade_html}
 <h2>Systematic credit timing: live forward test</h2>
 <p>A pre-registered study (<a href="{REPO}/blob/main/research/PREREGISTRATION.md">committed before the data was downloaded</a>) of four signals for timing duration-hedged high-yield exposure. <b>It failed its pass criteria</b> (backtest below). Simply holding hedged HY beat every timing signal. The signal is still published and hash-chained each day, so its live record builds up and can't be edited after the fact. It is a record, not a recommendation.</p>
 {sig_html}
@@ -182,6 +206,8 @@ def main() -> None:
     log = [json.loads(x) for x in lp.read_text().splitlines()] if lp.exists() else []
     if (ROOT / "charts" / "06_credit_timing.png").exists():
         shutil.copy(ROOT / "charts" / "06_credit_timing.png", SITE / "credit_timing.png")
+    if (ROOT / "charts" / "09_trade1.png").exists():
+        shutil.copy(ROOT / "charts" / "09_trade1.png", SITE / "trade1.png")
     (SITE / "index.html").write_text(page(live, research, log))
     print("site built", datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
