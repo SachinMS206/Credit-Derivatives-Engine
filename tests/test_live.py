@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from creditengine import dates as D
-from creditengine.live import UST_COLS, build_live, load_csv, treasury_curve
+from creditengine.live import UST_COLS, build_live, treasury_curve
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 pytestmark = pytest.mark.skipif(not (DATA / "fred.csv").exists(), reason="no market data snapshot")

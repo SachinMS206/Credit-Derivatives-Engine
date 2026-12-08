@@ -15,7 +15,7 @@ import numpy as np
 
 from . import dates as D
 from .cds import bootstrap_hazard_curve
-from .curves import DiscountCurve, HazardCurve, CurveInstruments, Deposit, Swap, bootstrap_discount_curve
+from .curves import CurveInstruments, Deposit, DiscountCurve, HazardCurve, Swap, bootstrap_discount_curve
 
 TENORS = (1, 2, 3, 5, 7, 10)
 

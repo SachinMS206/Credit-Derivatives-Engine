@@ -37,3 +37,27 @@ packages = ["creditengine"]
 
 [tool.setuptools.package-data]
 creditengine = ["py.typed"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+extend-exclude = ["build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "E702", "E731", "E741", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]
+"research/*" = ["E402"]
+"scripts/*" = ["E402"]
+"pipeline/*" = ["E402"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+files = ["creditengine"]
+
+[tool.coverage.run]
+source = ["creditengine"]
+omit = ["creditengine/market.py"]

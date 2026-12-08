@@ -123,7 +123,8 @@ def test_study2_runs_and_turn_of_month_calendar(fake_data, monkeypatch):
 
 
 def test_study3_runs_without_lookahead(fake_data, monkeypatch):
-    import study2, study3
+    import study2
+    import study3
     monkeypatch.setattr(ct, "ROOT", fake_data)
     (fake_data / "charts").mkdir(exist_ok=True)
     monkeypatch.setattr(ct, "stationary_bootstrap_diff", lambda a, b, **k: (-0.1, 0.1))

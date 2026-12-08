@@ -8,12 +8,11 @@ import json
 import math
 from datetime import datetime, timezone
 
+import credit_timing as ct
 import numpy as np
 import pandas as pd
-from pandas.tseries.offsets import BDay, MonthEnd
-
-import credit_timing as ct
 import study2
+from pandas.tseries.offsets import BDay, MonthEnd
 
 SEEN = {"HYG": "IEI", "LQD": "IEF", "JNK": "IEI", "ANGL": "IEI", "BKLN": "SHY", "EMB": "IEF"}
 FRESH = {"VCIT": "IEF", "VCSH": "SHY", "SJNK": "SHY", "FALN": "IEI", "SRLN": "SHY", "PCY": "IEF", "EMHY": "IEI"}

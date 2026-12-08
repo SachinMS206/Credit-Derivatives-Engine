@@ -237,6 +237,7 @@ def option_vols(df: pd.DataFrame, trade_date: date, yc, index_trades_by_name: di
     The underlying level is the last index trade at or before the option trade.
     """
     from scipy.optimize import brentq
+
     from creditengine.index import IndexOption, pedersen_pricer
 
     o = _option_rows(df, trade_date)
@@ -279,7 +280,7 @@ def option_vols(df: pd.DataFrame, trade_date: date, yc, index_trades_by_name: di
         lo, hi, prem = 0.05, 3.0, float(t["premium"])
         fits = {}
         for kind in ("payer", "receiver"):
-            f = lambda v, k=kind: getattr(price(v), k) - prem  # noqa: E731
+            f = lambda v, k=kind, pr=price, pm=prem: getattr(pr(v), k) - pm
             a, b = f(lo), f(hi)
             if a < 0 < b:
                 fits[kind] = brentq(f, lo, hi, xtol=1e-8)
