@@ -40,6 +40,8 @@ from creditengine import live  # noqa: E402
 
 OUT = ROOT / "data" / "cdx_daily.csv"
 OPT_OUT = ROOT / "data" / "cdx_options_daily.csv"
+VOL_OUT = ROOT / "data" / "cdx_option_vols.csv"
+TRADES_DIR = ROOT / "data" / "cdx_trades"
 INDICES = {"CDX.NA.IG": {"coupon": 0.01, "recovery": 0.4}, "CDX.NA.HY": {"coupon": 0.05, "recovery": 0.3}}
 URLS = [
     "https://pddata.dtcc.com/ppd/api/report/cumulative/cftc/CFTC_CUMULATIVE_CREDITS_{d}.zip",
@@ -159,6 +161,155 @@ def summarise(raw: pd.DataFrame, trade_date: date, yc) -> tuple[list[dict], dict
     return rows, opts
 
 
+# ------------------------------------------------------- per-trade records ----
+
+def trade_records(df: pd.DataFrame, trade_date: date) -> pd.DataFrame:
+    """Compact per-trade records for every CDX IG/HY index trade (all maturities),
+    for microstructure and roll studies. Levels in the tape's own units, decoded."""
+    out = []
+    for name, spec in INDICES.items():
+        x = df[(df["UPI Underlier Name"] == name) & (df["Notional currency-Leg 1"] == "USD")
+               & np.isclose(df["coupon"], spec["coupon"]) & df["level"].notna() & (df["notional"] > 0)].copy()
+        if x.empty:
+            continue
+        if name == "CDX.NA.IG":
+            x = x[(x["notation"] == 3) & (x["level"] * 1e4).between(5, 1000)]
+            x["spread_bp"] = x["level"] * 1e4
+            x["price"] = np.nan
+        else:
+            v = np.where(x["notation"] == 1, x["level"], x["level"] * 1e4)
+            x["price"] = v
+            x = x[x["price"].between(50, 130)]
+            x["spread_bp"] = np.nan
+        x["index"] = name
+        out.append(x)
+    if not out:
+        return pd.DataFrame()
+    x = pd.concat(out)
+    rec = pd.DataFrame({
+        "date": trade_date.isoformat(), "ts": x["ts"].dt.strftime("%Y-%m-%dT%H:%M:%SZ"), "index": x["index"],
+        "maturity": x["Expiration Date"], "spread_bp": x["spread_bp"].round(4), "price": x["price"].round(4),
+        "notional": x["notional"], "capped": x["capped"],
+        "block": x["Block trade election indicator"].astype(str) == "True",
+        "platform": x["Platform identifier"], "cleared": x["Cleared"],
+        "same_day": x["ts"].dt.date == trade_date})
+    return rec.sort_values("ts")
+
+
+def store_trades(rec: pd.DataFrame, trade_date: date) -> None:
+    if rec.empty:
+        return
+    TRADES_DIR.mkdir(parents=True, exist_ok=True)
+    f = TRADES_DIR / f"{trade_date:%Y-%m}.csv.gz"
+    if f.exists():
+        old = pd.read_csv(f)
+        rec = pd.concat([old[old["date"] != trade_date.isoformat()], rec], ignore_index=True)
+    rec.sort_values(["date", "ts"]).to_csv(f, index=False, compression="gzip")
+
+
+# ----------------------------------------------------- index-option vols ----
+
+def _option_rows(df: pd.DataFrame, trade_date: date) -> pd.DataFrame:
+    o = df[df["UPI FISN"].astype(str).str.contains("Idx Swt|Cr Op Swps", regex=True)
+           & (df["Notional currency-Leg 1"] == "USD") & ~df["capped"] & (df["ts"].dt.date == trade_date)].copy()
+    if o.empty:
+        return o
+    o["K"] = pd.to_numeric(o["Strike Price"], errors="coerce")
+    o["sn"] = pd.to_numeric(o["Strike price notation"], errors="coerce")
+    o["premium"] = _num(o["Option Premium Amount"]) / o["notional"]
+    exp = pd.to_datetime(o["Expiration Date"], errors="coerce")
+    first = pd.to_datetime(o["First exercise date"], errors="coerce")
+    und = pd.to_datetime(o["Maturity date of the underlier"], errors="coerce")
+    # some reports put the underlying maturity in "Expiration Date"; then the option expiry is the first exercise date
+    o["expiry"] = np.where((exp - pd.Timestamp(trade_date)).dt.days > 370, first, exp)
+    o["expiry"] = pd.to_datetime(o["expiry"])
+    o["underlying_maturity"] = und.fillna(exp.where((exp - pd.Timestamp(trade_date)).dt.days > 370))
+    return o
+
+
+def option_vols(df: pd.DataFrame, trade_date: date, yc, index_trades_by_name: dict) -> pd.DataFrame:
+    """Implied Pedersen vols from same-day USD CDX option trades.
+
+    The tape does not reliably say payer or receiver. Each premium is solved
+    for both; a trade is kept only if exactly one type can produce its premium
+    at a volatility between 5% and 300% (a premium below a payer's intrinsic
+    value, for example, must be a receiver). Ambiguous trades are dropped.
+    The underlying level is the last index trade at or before the option trade.
+    """
+    from scipy.optimize import brentq
+    from creditengine.index import IndexOption, pedersen_pricer
+
+    o = _option_rows(df, trade_date)
+    rows = []
+    for _, t in o.iterrows():
+        if not (np.isfinite(t["premium"]) and t["premium"] > 0 and pd.notna(t["expiry"])):
+            continue
+        expiry = t["expiry"].date()
+        if not (trade_date < expiry <= trade_date + timedelta(days=370)):
+            continue
+        name = "CDX.NA.IG" if np.isclose(t["coupon"], 0.01) else "CDX.NA.HY" if np.isclose(t["coupon"], 0.05) else None
+        if name is None:
+            continue
+        spec = INDICES[name]
+        strike_spread, strike_up, strike_px = None, None, None
+        if name == "CDX.NA.IG":
+            if t["sn"] == 3 and 0.002 < t["K"] < 0.03:
+                strike_spread = float(t["K"])
+            elif t["sn"] == 1 and 20 < t["K"] < 300:
+                strike_spread = float(t["K"]) / 1e4
+        else:
+            px = t["K"] if t["sn"] == 1 else t["K"] * 1e4 if t["sn"] == 3 else np.nan
+            if 80 < px < 115:
+                strike_px, strike_up = float(px), (100 - float(px)) / 100
+        if strike_spread is None and strike_up is None:
+            continue
+        x = index_trades_by_name.get(name)
+        if x is None or x.empty:
+            continue
+        prior = x[x["ts"] <= t["ts"]]
+        u = (prior if len(prior) else x).sort_values("ts").iloc[-1 if len(prior) else 0]
+        mat = date.fromisoformat(str(u["Expiration Date"]))
+        if name == "CDX.NA.IG":
+            s = float(u["spread_bp"]) / 1e4
+        else:
+            s = C.upfront_to_quoted_spread(trade_date, mat, (100 - float(u["price"])) / 100, spec["coupon"], yc, spec["recovery"])
+        opt = IndexOption(trade_date, expiry, mat, strike_spread if strike_spread is not None else s,
+                          spec["coupon"], spec["recovery"])
+        price = pedersen_pricer(opt, yc, s, strike_upfront=strike_up)
+        lo, hi, prem = 0.05, 3.0, float(t["premium"])
+        fits = {}
+        for kind in ("payer", "receiver"):
+            f = lambda v, k=kind: getattr(price(v), k) - prem  # noqa: E731
+            a, b = f(lo), f(hi)
+            if a < 0 < b:
+                fits[kind] = brentq(f, lo, hi, xtol=1e-8)
+        if len(fits) != 1:
+            continue
+        kind, vol = next(iter(fits.items()))
+        T = (expiry - trade_date).days / 365.0
+        if name == "CDX.NA.IG":
+            mny = strike_spread / s
+        else:   # express HY moneyness in spread terms: strike price -> spread at the same maturity
+            ks = C.upfront_to_quoted_spread(trade_date, mat, strike_up, spec["coupon"], yc, spec["recovery"])
+            mny = ks / s
+        rows.append({"date": trade_date.isoformat(), "ts": t["ts"].strftime("%Y-%m-%dT%H:%M:%SZ"), "index": name,
+                     "expiry": expiry.isoformat(), "T_years": round(T, 4), "type": kind,
+                     "strike_bp": round(strike_spread * 1e4, 3) if strike_spread is not None else None,
+                     "strike_px": strike_px, "underlying_bp": round(s * 1e4, 3),
+                     "moneyness": round(float(mny), 4), "premium_bp": round(prem * 1e4, 3),
+                     "notional_mm": round(float(t["notional"]) / 1e6, 1), "vol": round(float(vol), 4)})
+    return pd.DataFrame(rows)
+
+
+def store_vols(v: pd.DataFrame, trade_date: date) -> None:
+    if v.empty:
+        return
+    if VOL_OUT.exists():
+        old = pd.read_csv(VOL_OUT)
+        v = pd.concat([old[old["date"] != trade_date.isoformat()], v], ignore_index=True)
+    v.sort_values(["date", "index", "expiry", "moneyness"]).to_csv(VOL_OUT, index=False)
+
+
 # ---------------------------------------------------------------- I/O glue ----
 
 def read_report(path_or_bytes) -> pd.DataFrame:
@@ -193,9 +344,16 @@ def store(rows: list[dict], opts: dict) -> None:
 
 
 def process(raw: pd.DataFrame, d: date) -> list[dict]:
-    rows, opts = summarise(raw, d, curve_for(d))
+    yc = curve_for(d)
+    rows, opts = summarise(raw, d, yc)
     if rows:
         store(rows, opts)
+    c = clean(raw)
+    store_trades(trade_records(c, d), d)
+    try:
+        store_vols(option_vols(c, d, yc, {n: index_trades(c, n) for n in INDICES}), d)
+    except Exception as e:  # noqa: BLE001  (vols are a by-product; never block the levels)
+        print(f"  option vols failed on {d}: {e}")
     return rows
 
 
@@ -222,7 +380,17 @@ def main(argv: list[str]) -> None:
         d = datetime.strptime(stem, "%Y_%m_%d").date()
         print(json.dumps(process(read_report(p), d), indent=1))
         return
-    days = [date.fromisoformat(a) for a in argv[1:]]
+    if len(argv) > 1 and argv[1] == "backfill":
+        n = int(argv[2]) if len(argv) > 2 else 120
+        have = set(pd.read_csv(OUT)["date"]) if OUT.exists() else set()
+        days, d = [], date.today() - timedelta(days=1)
+        while len(days) < n:
+            if d.weekday() < 5:
+                days.append(d)
+            d -= timedelta(days=1)
+        days = [x for x in days if x.isoformat() not in have] if "--refresh" not in argv else days
+    else:
+        days = [date.fromisoformat(a) for a in argv[1:]]
     if not days:   # default: the last 5 business days not already stored
         have = set(pd.read_csv(OUT)["date"]) if OUT.exists() else set()
         d = date.today() - timedelta(days=1)
