@@ -110,15 +110,15 @@ class OptionValue:
     forward_spread: float  # spread centre m solved in the Pedersen calibration
 
 
-def pedersen(opt: IndexOption, yc: DiscountCurve, index_spread: float, vol: float, n_quad: int = 96) -> OptionValue:
-    """Price payer/receiver index options with the Pedersen (2003) model.
+def pedersen_pricer(opt: IndexOption, yc: DiscountCurve, index_spread: float, n_quad: int = 96,
+                    strike_upfront: float | None = None):
+    """Set up everything in the Pedersen model that does not depend on volatility
+    and return ``price(vol) -> OptionValue``.
 
-    The payer exercises into long protection at the strike spread and also
-    receives losses on names defaulting before expiry (front-end protection).
-    At expiry the flat index spread S is log-normal with centre m; m is
-    chosen so the expected exercise value E[U(S)] equals the loss-adjusted
-    forward index value, which includes the front-end protection. The payoff
-    compares U(S) with G(K), the strike upfront at expiry.
+    The expensive step (the expiry upfront as a function of the index spread)
+    is built once, so implied-volatility solves cost a few quadratures each.
+    ``strike_upfront`` lets the strike be given as an upfront at expiry (HY
+    options are struck in price: upfront = (100 - K) / 100) instead of a spread.
     """
     td = opt.trade_date
     h = flat_hazard_from_spread(td, opt.maturity, index_spread, yc, opt.recovery)
@@ -132,20 +132,37 @@ def pedersen(opt: IndexOption, yc: DiscountCurve, index_spread: float, vol: floa
     fep = (1 - opt.recovery) * (1 - q_te)
     f_adj = q_te * u_surv + fep
     U = opt._fwd_upfront_fn(yc_f)
-    g_k = float(U(opt.strike))
+    g_k = float(U(opt.strike)) if strike_upfront is None else float(strike_upfront)
     T = (opt.expiry - td).days / 365.0
     z, w = np.polynomial.hermite_e.hermegauss(n_quad)
     w = w / w.sum()
-    sd = vol * np.sqrt(T)
 
-    def exp_u(m):
-        return float(np.sum(w * U(m * np.exp(sd * z - 0.5 * sd * sd))))
+    def price(vol: float) -> OptionValue:
+        sd = vol * np.sqrt(T)
 
-    m = brentq(lambda m: exp_u(m) - f_adj, 1e-5, 0.5, xtol=1e-14)
-    us = U(m * np.exp(sd * z - 0.5 * sd * sd))
-    payer = df_te * float(np.sum(w * np.maximum(us - g_k, 0.0)))
-    receiver = df_te * float(np.sum(w * np.maximum(g_k - us, 0.0)))
-    return OptionValue(payer, receiver, f_adj, g_k, fep, m)
+        def exp_u(m):
+            return float(np.sum(w * U(m * np.exp(sd * z - 0.5 * sd * sd))))
+
+        m = brentq(lambda m: exp_u(m) - f_adj, 1e-5, 0.5, xtol=1e-14)
+        us = U(m * np.exp(sd * z - 0.5 * sd * sd))
+        payer = df_te * float(np.sum(w * np.maximum(us - g_k, 0.0)))
+        receiver = df_te * float(np.sum(w * np.maximum(g_k - us, 0.0)))
+        return OptionValue(payer, receiver, f_adj, g_k, fep, m)
+
+    return price
+
+
+def pedersen(opt: IndexOption, yc: DiscountCurve, index_spread: float, vol: float, n_quad: int = 96) -> OptionValue:
+    """Price payer/receiver index options with the Pedersen (2003) model.
+
+    The payer exercises into long protection at the strike spread and also
+    receives losses on names defaulting before expiry (front-end protection).
+    At expiry the flat index spread S is log-normal with centre m; m is
+    chosen so the expected exercise value E[U(S)] equals the loss-adjusted
+    forward index value, which includes the front-end protection. The payoff
+    compares U(S) with G(K), the strike upfront at expiry.
+    """
+    return pedersen_pricer(opt, yc, index_spread, n_quad)(vol)
 
 
 def black_on_spread(opt: IndexOption, yc: DiscountCurve, index_spread: float, vol: float) -> tuple[float, float]:
