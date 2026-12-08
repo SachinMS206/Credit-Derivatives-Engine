@@ -1,0 +1,42 @@
+{
+  "design": "CreditGrades on SPY + VIX vs GZ corporate bond spread; fit 2003-2014, frozen, evaluated 2015-",
+  "version": 2,
+  "params": {
+    "debt_ratio_to_trend": 4.82770336774647,
+    "vix_multiplier": 0.7019561200912313,
+    "L_bar": 0.5,
+    "lambda": 0.3,
+    "recovery": 0.4,
+    "tenor_years": 5,
+    "fit_loss_mse_log": 0.06573100814496088
+  },
+  "in_sample": {
+    "months": 144,
+    "corr_levels": 0.8897704495220821,
+    "corr_monthly_changes": 0.7896341502605273,
+    "rmse_bp": 63.15192777017758,
+    "mean_gap_bp": -13.663223815405152
+  },
+  "out_of_sample": {
+    "months": 142,
+    "corr_levels": 0.5480140420163367,
+    "corr_monthly_changes": 0.8932686469670656,
+    "rmse_bp": 52.56262359258502,
+    "mean_gap_bp": -18.077719390671305
+  },
+  "latest": {
+    "month": "2026-10-31",
+    "gz_bp": 100.45612268832755,
+    "model_bp": 147.89021966088106,
+    "gap_bp": -47.4340969725535,
+    "gap_z_vs_oos": -0.592689096236004,
+    "leverage": 0.6262735110866042
+  },
+  "v1_fixed_debt_out_of_sample": {
+    "corr_levels": 0.657,
+    "corr_monthly_changes": 0.881,
+    "rmse_bp": 129.7,
+    "latest_model_bp": 2.6,
+    "note": "design error: debt held fixed for 23 years"
+  }
+}

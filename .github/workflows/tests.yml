@@ -10,3 +10,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[test]"
       - run: pytest -q
+      - name: Install check (as a user would)
+        run: |
+          python -m venv /tmp/v && /tmp/v/bin/pip install -q . && cd /tmp && \
+          /tmp/v/bin/python -c "import creditengine, creditengine.structural, creditengine.cva, creditengine.cds_option; print(creditengine.__version__)"
