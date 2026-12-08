@@ -148,8 +148,9 @@ def summarise(raw: pd.DataFrame, trade_date: date, yc) -> tuple[list[dict], dict
     o = o[o["Notional currency-Leg 1"] == "USD"]
     strike = pd.to_numeric(o["Strike Price"], errors="coerce")
     sn = pd.to_numeric(o["Strike price notation"], errors="coerce")
-    ig = o[(sn == 3) & np.isclose(o["coupon"], 0.01)]
-    hy = o[(sn == 1) & np.isclose(o["coupon"], 0.05)]
+    # plausible strikes only: the tape has occasional mis-keyed strikes (e.g. 650,000bp)
+    ig = o[(sn == 3) & np.isclose(o["coupon"], 0.01) & (strike * 1e4).between(20, 300)]
+    hy = o[(sn == 1) & np.isclose(o["coupon"], 0.05) & strike.between(80, 115)]
     opts = {"date": trade_date.isoformat(),
             "ig_option_trades": int(len(ig)), "ig_option_notional_mm": round(float(ig["notional"].sum()) / 1e6, 1),
             "ig_strikes_bp": sorted({round(float(k) * 1e4, 1) for k in strike[ig.index].dropna()}),
