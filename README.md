@@ -48,7 +48,7 @@ research/            pre-registration, credit-timing study, hash-chained forward
 
 ## 1. Validation: does it price like the market?
 
-A pricer is only useful if it matches the numbers the market settles on. The CDS pricer is checked against three independent references:
+A pricer is only useful if it matches the numbers the market settles on. The CDS pricer is checked against three independent references and against real trades:
 
 | Reference | Cases | Result |
 |---|---|---|
