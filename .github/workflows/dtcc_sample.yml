@@ -2,6 +2,9 @@ name: dtcc sample
 on:
   workflow_dispatch:
     inputs:
+      kind:
+        description: "Report (RATES or SEC_CREDITS)"
+        default: "RATES"
       date:
         description: "Report date (YYYY-MM-DD)"
         default: "2026-12-07"
@@ -16,11 +19,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e .
-      - run: python pipeline/dtcc.py probe-slices ${{ inputs.date }}
+      - run: python pipeline/dtcc.py sample ${{ inputs.kind }} ${{ inputs.date }}
       - name: Commit samples
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add tests/fixtures
-          git diff --cached --quiet || git commit -m "fixtures: DTCC RATES and SEC credit samples (${{ inputs.date }})"
+          git diff --cached --quiet || git commit -m "fixtures: DTCC ${{ inputs.kind }} sample (${{ inputs.date }})"
           git pull --rebase && git push
