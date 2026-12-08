@@ -85,7 +85,7 @@ def test_isda_observation_convention_fits_markit_better(yc2009):
         err = 0.0
         for (T, s, R), m in zip(CASES, MARKIT):
             c = CDS(TD_2009, T, s, R)
-            h = brentq(lambda h: value(c, yc2009, HazardCurve.flat(TD_2009, h), quantlib_compat=compat).clean_pv(s),
+            h = brentq(lambda h, c=c, s=s: value(c, yc2009, HazardCurve.flat(TD_2009, h), quantlib_compat=compat).clean_pv(s),
                        1e-10, 10, xtol=1e-15)
             u = value(CDS(TD_2009, T, 0.01, R), yc2009, HazardCurve.flat(TD_2009, h),
                       quantlib_compat=compat).upfront(0.01) * 1e7
@@ -98,7 +98,7 @@ def test_isda_observation_convention_fits_markit_better(yc2009):
 
 def test_bucketed_cs01_sums_to_parallel_and_hedges():
     from creditengine import dates as D
-    from creditengine.cds import bucketed_cs01, hedge_notionals, risk, bootstrap_hazard_curve
+    from creditengine.cds import bucketed_cs01, hedge_notionals, risk
     from creditengine.curves import DiscountCurve
     td = date(2026, 12, 1)
     yc = DiscountCurve.flat(td, 0.045)

@@ -1,11 +1,9 @@
 """Single-name CDS options: parity, limits, implied vol, and QuantLib."""
 from datetime import date
 
-import numpy as np
 import pytest
 
-from creditengine.cds_option import (black_cds_option, forward_cds, implied_vol,
-                                     year_fraction)
+from creditengine.cds_option import black_cds_option, forward_cds, implied_vol, year_fraction
 from creditengine.curves import DiscountCurve, HazardCurve
 
 TD, EX, MAT = date(2026, 12, 8), date(2027, 3, 20), date(2031, 12, 20)

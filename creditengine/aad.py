@@ -20,9 +20,9 @@ differentiated here.
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Sequence
 
 import numpy as np
 
@@ -172,7 +172,7 @@ def stack(plans: Sequence[_Plan], coupons: Sequence[float]) -> dict:
         width = [(0, n - a.shape[0])] + [(0, 0)] * (a.ndim - 1)
         return np.pad(a, width, constant_values=fill)
 
-    out = {k: [] for k in _FIELDS}
+    out: dict[str, list] = {k: [] for k in _FIELDS}
     for p, c in zip(plans, coupons):
         out["B"].append(pad(p.B, ne))
         out["P"].append(pad(p.P, ne, 1.0))

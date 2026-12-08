@@ -7,10 +7,18 @@ from creditengine import dates as D
 from creditengine.cds import CDS, quoted_spread_to_upfront, value
 from creditengine.index import IndexOption, basis, black_on_spread, intrinsic_upfront, pedersen, skew_adjust
 from creditengine.market import synthetic_ig_portfolio, usd_curve
-from creditengine.tranche import (Portfolio, base_correlations, compound_correlation, default_count_distribution,
-                                  default_count_distribution_mixture, default_count_distribution_t,
-                                  lhp_expected_tranche_loss, mc_default_counts, price_with_base_correlation,
-                                  tranche_value)
+from creditengine.tranche import (
+    Portfolio,
+    base_correlations,
+    compound_correlation,
+    default_count_distribution,
+    default_count_distribution_mixture,
+    default_count_distribution_t,
+    lhp_expected_tranche_loss,
+    mc_default_counts,
+    price_with_base_correlation,
+    tranche_value,
+)
 
 TD = date(2026, 12, 1)
 

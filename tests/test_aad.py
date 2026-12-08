@@ -6,8 +6,9 @@ import pytest
 
 jax = pytest.importorskip("jax")
 
-from creditengine import aad, dates as D  # noqa: E402
+from creditengine import aad  # noqa: E402
 from creditengine import cds as C  # noqa: E402
+from creditengine import dates as D
 from creditengine.curves import DiscountCurve  # noqa: E402
 
 TD = date(2026, 12, 8)

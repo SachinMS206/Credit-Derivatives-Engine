@@ -15,9 +15,9 @@ All PVs are per unit notional, seen from the protection buyer.
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Sequence
 
 import numpy as np
 from scipy.optimize import brentq

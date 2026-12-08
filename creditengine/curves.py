@@ -12,6 +12,7 @@ the exact ISDA integrals need.
 from __future__ import annotations
 
 from bisect import bisect_right
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -61,7 +62,7 @@ class DiscountCurve(_LogLinear):
     def df(self, d: date) -> float:
         return self.value(d)
 
-    def rolled(self, new_ref: date) -> "DiscountCurve":
+    def rolled(self, new_ref: date) -> DiscountCurve:
         """Forward curve seen from ``new_ref``: DF'(t) = DF(t) / DF(new_ref)."""
         base = self._log_at(self.time(new_ref))
         keep = [(d, lv) for d, lv in zip(self.node_dates, self.lv[1:]) if d > new_ref]
@@ -75,7 +76,7 @@ class DiscountCurve(_LogLinear):
         return -np.log(self.df(d)) / t
 
     @classmethod
-    def flat(cls, ref: date, rate: float, horizon_years: int = 60) -> "DiscountCurve":
+    def flat(cls, ref: date, rate: float, horizon_years: int = 60) -> DiscountCurve:
         end = D.add_months(ref, 12 * horizon_years)
         return cls(ref, [end], [-rate * D.yearfrac_act365(ref, end)])
 
@@ -90,7 +91,7 @@ class HazardCurve(_LogLinear):
         return self.value_t(t)
 
     @classmethod
-    def from_hazards(cls, ref: date, node_dates: list[date], hazards: list[float]) -> "HazardCurve":
+    def from_hazards(cls, ref: date, node_dates: list[date], hazards: list[float]) -> HazardCurve:
         lv, prev_t, acc = [], 0.0, 0.0
         for d, h in zip(node_dates, hazards):
             t = D.yearfrac_act365(ref, d)
@@ -100,14 +101,14 @@ class HazardCurve(_LogLinear):
         return cls(ref, node_dates, lv)
 
     @classmethod
-    def flat(cls, ref: date, hazard: float, horizon_years: int = 60) -> "HazardCurve":
+    def flat(cls, ref: date, hazard: float, horizon_years: int = 60) -> HazardCurve:
         end = D.add_months(ref, 12 * horizon_years)
         return cls.from_hazards(ref, [end], [hazard])
 
     def hazards(self) -> np.ndarray:
         return -np.diff(self.lv) / np.diff(self.t)
 
-    def rolled(self, new_ref: date) -> "HazardCurve":
+    def rolled(self, new_ref: date) -> HazardCurve:
         """Conditional survival curve seen from ``new_ref``: Q'(t) = Q(t) / Q(new_ref)."""
         base = self._log_at(self.time(new_ref))
         keep = [(d, lv) for d, lv in zip(self.node_dates, self.lv[1:]) if d > new_ref]
@@ -116,7 +117,7 @@ class HazardCurve(_LogLinear):
             return HazardCurve.flat(new_ref, h)
         return HazardCurve(new_ref, [d for d, _ in keep], [lv - base for _, lv in keep])
 
-    def scaled(self, breaks: list[date], alphas: list[float]) -> "HazardCurve":
+    def scaled(self, breaks: list[date], alphas: list[float]) -> HazardCurve:
         """Multiply hazards by alphas[k] on (breaks[k-1], breaks[k]]; the last alpha extends beyond."""
         nodes = sorted(set(self.node_dates) | {b for b in breaks if b > self.ref})
         hz = []
@@ -129,7 +130,7 @@ class HazardCurve(_LogLinear):
             prev_t = t
         return HazardCurve.from_hazards(self.ref, nodes, hz)
 
-    def bumped(self, bump: float) -> "HazardCurve":
+    def bumped(self, bump: float) -> HazardCurve:
         return HazardCurve.from_hazards(self.ref, self.node_dates, list(self.hazards() + bump))
 
 
@@ -169,7 +170,7 @@ def bootstrap_discount_curve(ci: CurveInstruments) -> DiscountCurve:
     """
     today = ci.trade_date
     spot = D.add_business_days(today, ci.spot_lag)
-    inst = []
+    inst: list[tuple[date, str, Deposit | Swap]] = []
     for dep in ci.deposits:
         end = D.modified_following(D.add_months(spot, dep.months))
         inst.append((end, "dep", dep))
@@ -184,13 +185,15 @@ def bootstrap_discount_curve(ci: CurveInstruments) -> DiscountCurve:
     def make(trial_log: float, end: date) -> DiscountCurve:
         return DiscountCurve(today, node_dates + [end], log_values + [trial_log])
 
-    for end, kind, q in inst:
-        if kind == "dep":
+    for end, _kind, q in inst:
+        err: Callable[[float], float]
+        if isinstance(q, Deposit):
             tau = D.yearfrac_act360(spot, end)
 
-            def err(x, end=end, tau=tau, q=q):
+            def err_dep(x, end=end, tau=tau, q=q):
                 c = make(x, end)
                 return c.df(spot) / c.df(end) - (1 + q.rate * tau)
+            err = err_dep
         else:
             # backward-generated fixed schedule
             pay_unadj = [D.add_months(spot, 12 * q.years - k * q.fixed_freq_months)
@@ -200,10 +203,11 @@ def bootstrap_discount_curve(ci: CurveInstruments) -> DiscountCurve:
             adj[0] = spot
             yf = D.yearfrac_30360 if q.daycount == "30360" else D.yearfrac_act360
 
-            def err(x, end=end, adj=adj, yf=yf, q=q):
+            def err_swap(x, end=end, adj=adj, yf=yf, q=q):
                 c = make(x, end)
                 annuity = sum(yf(adj[k - 1], adj[k]) * c.df(adj[k]) for k in range(1, len(adj)))
                 return q.rate * annuity - (c.df(spot) - c.df(end))
+            err = err_swap
         t_end = D.yearfrac_act365(today, end)
         x = brentq(err, -t_end * 1.0 - 1.0, t_end * 1.0 + 1.0, xtol=1e-15, rtol=1e-15, maxiter=500)
         node_dates.append(end)

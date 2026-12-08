@@ -18,19 +18,26 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import matplotlib  # noqa: E402
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
 from creditengine import dates as D  # noqa: E402
 from creditengine.cds import CDS, bootstrap_hazard_curve, quoted_spread_to_upfront, risk, value  # noqa: E402
-from creditengine.curves import DiscountCurve, HazardCurve  # noqa: E402
 from creditengine.index import IndexOption, basis, black_on_spread, intrinsic_spread, pedersen, skew_adjust  # noqa: E402
 from creditengine.market import synthetic_ig_portfolio, usd_curve  # noqa: E402
 from creditengine.sim import TrancheBook, curve_trade_mc, tranche_book_carry, tranche_hedge_grid  # noqa: E402
-from creditengine.tranche import (Portfolio, base_correlations, compound_correlation,  # noqa: E402
-                                  default_count_distribution, default_count_distribution_mixture,
-                                  default_count_distribution_t, price_with_base_correlation, tranche_value)
+from creditengine.tranche import (  # noqa: E402
+    Portfolio,
+    base_correlations,
+    compound_correlation,
+    default_count_distribution,
+    default_count_distribution_mixture,
+    default_count_distribution_t,
+    price_with_base_correlation,
+    tranche_value,
+)
 
 BLUE, ORANGE, AQUA, RED, GREY = "#257de0", "#f47230", "#00b894", "#ec4647", "#666666"
 TEXT = "#191919"
@@ -61,13 +68,14 @@ def validation():
     section("Validation")
     sys.path.insert(0, str(ROOT / "tests"))
     from test_isda_reference import CASES, MARKIT, TD_2009, USD_2009
+
     from creditengine.curves import bootstrap_discount_curve
     yc = bootstrap_discount_curve(USD_2009)
     diffs = [abs(quoted_spread_to_upfront(TD_2009, T, s, 0.01, yc, Rr) * 1e7 - m) for (T, s, Rr), m in zip(CASES, MARKIT)]
     out = {"markit_cases": len(diffs), "markit_max_abs_diff_usd_on_10mm": max(diffs)}
     try:
         import QuantLib as ql
-        from test_vs_quantlib import ql_curves, qd, random_market
+        from test_vs_quantlib import qd, ql_curves, random_market
         errs = []
         for seed in range(300):
             rng = np.random.default_rng(10_000 + seed)
