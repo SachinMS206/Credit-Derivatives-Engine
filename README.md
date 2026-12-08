@@ -39,7 +39,7 @@ creditengine/
   sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
   market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
 scripts/run_all.py   reproduces every number and chart below (~6 min)
-tests/               164 tests
+tests/               169 tests
 pipeline/            data fetch (FRED, Tiingo) and dashboard build, run by GitHub Actions
 research/            pre-registration, credit-timing study, hash-chained forward log
 ```
@@ -277,7 +277,7 @@ The studies above ask whether a *signal* works. This asks the trader's question:
 * **Rules.** Frozen and hashed before entry: enter at the first close on or after 7 December 2026; target X ≤ −13.6bp; stop one σ against; 60-trading-day time stop.
 * **Tracking.** [`research/trade_tracker.py`](research/trade_tracker.py) reprices both legs through the ISDA engine every weekday (quoted spread → upfront, Treasury curve rebuilt daily, Act/360 coupon accrual) and publishes status and P&L to [`research/trade_1.json`](research/trade_1.json) and the live dashboard. It refuses to run if the registered parameters have been edited.
 
-It is a paper trade on ICE OAS proxies rather than dealer CDX quotes, and one trade is not evidence of skill; the point is the workflow from view to CS01-based sizing to rule-based risk management, with the record kept honestly whichever way it goes.
+It is a paper trade whose rules run on ICE OAS proxies (registered before the real CDX feed existed; shadow marks at real CDX levels are in section 15), and one trade is not evidence of skill; the point is the workflow from view to CS01-based sizing to rule-based risk management, with the record kept honestly whichever way it goes.
 
 ## 11. Equity-implied credit: does the stock market price credit like the bond market?
 
@@ -307,9 +307,22 @@ Buying protection on a 200bp name from a weak (150bp) dealer costs 3bp running w
 
 [`creditengine/aad.py`](creditengine/aad.py) re-expresses the ISDA legs as a pure JAX function of the hazard rates (same exact integrals; the PV matches the engine to 1e-16). One reverse pass gives the derivative to every hazard node, and **bucketed CS01 to the quoted par spreads** follows from the implicit-function theorem through the bootstrap, instead of one full re-bootstrap per tenor. Results match central finite differences to 1e-6. A whole book is padded to common shapes and evaluated in one compiled, vectorised call: on a 1,000-trade, 6-tenor book, a warm AAD pass takes 0.8s against 2.4s for bump-and-reprice (with a one-off ~2s compile), and gives exact rather than finite-difference derivatives.
 
+## 15. Real CDX trades from the DTCC public tape
+
+Every US swap trade is reported to a swap data repository and published, anonymised, the same day. [`pipeline/dtcc.py`](pipeline/dtcc.py) downloads DTCC's daily cumulative credit report each weekday, keeps live new trades (errors, corrections and cancellations removed), selects the on-the-run 5y CDX IG and HY contracts, and stores the notional-weighted traded level, range, trade count and notional in [`data/cdx_daily.csv`](data/cdx_daily.csv), plus index-option flow by strike.
+
+**The engine checked against real trades.** Each IG trade reports its quoted spread *and* the cash that changed hands. On 7 December 2026 the engine's settlement cash (upfront less accrued, from the trade's spread) matched the reported cash within a median **0.88bp of notional across 200 trades**, the gap being the Treasury discount curve the engine uses for want of a free SOFR swap curve. HY trades in price; the tape's decimal price field turned out to be price / 10,000, which the reported cash confirms exactly. Tests in `tests/test_dtcc.py` run on real rows from that day.
+
+| 7 Dec 2026 | Avg level | Trades | Notional |
+|---|---|---|---|
+| CDX IG 5y (Dec-31) | 60.0bp | 373 | $28.8bn |
+| CDX HY 5y (Dec-31) | 105.16 (370.6bp) | 318 | $5.8bn |
+
+The latest ICE OAS (4 Dec) was 94bp (IG) and 355bp (HY): cash-bond spreads, at a different level from the index. **Trade 1's frozen rules still run on the registered OAS proxies**; [`research/trade1_cdx_shadow.py`](research/trade1_cdx_shadow.py) adds a second set of marks for the same positions at real traded CDX levels, so the cost of the proxy is visible.
+
 ## Data
 
-Sections 6–11 use real data: FRED, Tiingo and the Gilchrist-Zakrajsek spread (Federal Reserve). There is no free source of single-name CDS curves or CDX constituents, so sections 2–5 run on a **seeded synthetic market**, labelled as such:
+Sections 6–11 and 15 use real data: FRED, Tiingo, the Gilchrist-Zakrajsek spread (Federal Reserve) and the DTCC public swap tape. There is no free source of single-name CDS curves or CDX constituents (the DTCC tape has index trades, not constituent curves), so sections 2–5 run on a **seeded synthetic market**, labelled as such:
 - 125 names with log-normally dispersed spreads around a CDX-IG-like level;
 - IG-shaped curves;
 - a USD swap curve;
@@ -321,7 +334,7 @@ Every function takes real quotes in the same format. The ISDA validation above u
 
 ```bash
 pip install -e ".[test]"
-pytest -q                      # 164 tests, ~1 min
+pytest -q                      # 169 tests, ~1 min
 python scripts/run_all.py      # every number and chart above, ~6 min
 ```
 
