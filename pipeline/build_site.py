@@ -50,6 +50,44 @@ def charts(live: dict) -> None:
     og_card(live)
 
 
+def intraday_section() -> str:
+    """Today's CDX IG/HY from DTCC's ~20-second slice reports (data/cdx_intraday.json)."""
+    ip = ROOT / "data" / "cdx_intraday.json"
+    if not ip.exists():
+        return ""
+    r = json.loads(ip.read_text())
+    ix = r.get("indices", {})
+    if not ix:
+        return ""
+    fig, ax = plt.subplots(1, 2, figsize=(9.5, 2.9))
+    rows = ""
+    for a, (nm, lab, c) in zip(ax, (("CDX.NA.IG", "CDX IG 5y (bp)", BLUE), ("CDX.NA.HY", "CDX HY 5y (price)", ORANGE))):
+        v = ix.get(nm)
+        a.set_title(lab)
+        if not v:
+            a.text(0.5, 0.5, "no trades yet", ha="center", transform=a.transAxes, color=GREY)
+            continue
+        t = pd.to_datetime([x[0] for x in v["series"]]).tz_convert("America/New_York")
+        a.plot(t, [x[1] for x in v["series"]], "-o", ms=3, color=c)
+        if "prev" in v:
+            a.axhline(v["prev"], color=GREY, lw=1, ls="--")
+            a.annotate("prior day avg", (t[0], v["prev"]), fontsize=8, color=GREY, va="bottom")
+        a.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%H:%M", tz=t.tz))
+        u = "bp" if v["unit"] == "bp" else ""
+        ch = f"{v['change']:+.2f}{u}" if "change" in v else "n/a"
+        last_t = pd.Timestamp(v["last_ts"]).tz_convert("America/New_York").strftime("%H:%M ET")
+        rows += (f"<tr><td>{lab.split(' (')[0]}</td><td>{v['maturity']}</td><td><b>{v['last']:.2f}{u}</b> ({last_t})</td>"
+                 f"<td>{ch}</td><td>{v['low']:.2f}-{v['high']:.2f}</td><td>{v['trades']}</td>"
+                 f"<td>${v['notional_mm'] / 1e3:,.1f}bn</td></tr>")
+    fig.tight_layout(); fig.savefig(SITE / "cdx_intraday.png", bbox_inches="tight"); plt.close(fig)
+    return (f"<h2>CDX today, trade by trade ({r['date']}, updated {r['asof'][11:16]} UTC)</h2>"
+            "<p>Real on-the-run CDX trades from DTCC's intraday slice reports, which publish the swap tape in files every ~20 seconds; "
+            "the dashboard pulls them every 15 minutes in US hours. Same parser and error/correction handling as the end-of-day report; "
+            "the chart shows the notional-weighted level per 15 minutes. Change is against the prior day's DTCC average.</p>"
+            "<table><tr><th>Contract</th><th>Maturity</th><th>Last trade</th><th>Change</th><th>Range</th><th>Trades</th>"
+            f"<th>Notional</th></tr>{rows}</table><img src='cdx_intraday.png' alt='CDX IG and HY intraday from DTCC slices'>")
+
+
 def og_card(live: dict) -> None:
     """1200x627 link-preview image (LinkedIn, X, Slack) with the live IG/HY spread history."""
     fig = plt.figure(figsize=(12, 6.27), dpi=100, facecolor="#ffffff")
@@ -170,7 +208,7 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                     f"<td>${t['net_carry_usd_per_year']:,}</td><td><b>${t['pnl_usd']:,}</b> ({t['last_mark']})</td></tr></table>"
                     "<img src='trade1.png' alt='Trade 1 residual and P&L'>")
         trade_html = "<h2>Trade 1: CDX HY vs IG compression (live paper trade)</h2>" + intro + body
-    cdx_html = ""
+    cdx_html = intraday_section()
     cdxp = ROOT / "data" / "cdx_daily.csv"
     if cdxp.exists():
         import pandas as _pd

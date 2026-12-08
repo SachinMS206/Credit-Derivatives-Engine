@@ -8,3 +8,5 @@ research/__pycache__/
 build/
 .coverage
 dist/
+data/slice_cache/
+data/cdx_intraday.json

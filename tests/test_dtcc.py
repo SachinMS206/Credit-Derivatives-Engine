@@ -125,3 +125,43 @@ def test_sofr_curve_closes_the_gap_to_real_cdx_cash(tmp_path, monkeypatch, raw):
     ig_u = next(r for r in rows_ust if r["index"] == "CDX.NA.IG")
     assert ig_s["cash_check_median_bp"] < 0.1
     assert ig_s["cash_check_median_bp"] < ig_u["cash_check_median_bp"] / 5
+
+
+def _slices(raw, tmp_path, n=25):
+    """Split the real report into slice zips, as DTCC publishes them, behind a fake listing."""
+    import io
+    import zipfile
+    raw = raw.sort_values("Execution Timestamp")
+    entries = []
+    for i, idx in enumerate(np.array_split(np.arange(len(raw)), n), start=1):
+        part = raw.iloc[idx]
+        name = f"CFTC_SLICE_CREDITS_2026_12_07_{i}.zip"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(name.replace(".zip", ".csv"), part.to_csv(index=False))
+        (tmp_path / name).write_bytes(buf.getvalue())
+        entries.append({"fileName": name, "fullFilePath": (tmp_path / name).as_uri(), "rowCount": len(part)})
+    other = {"fileName": "CFTC_SLICE_CREDITS_2026_12_06_9.zip", "fullFilePath": "file:///nonexistent"}
+    return {"CFTC_CR": entries[::-1] + [other], "CFTC_IR": []}
+
+
+def test_slice_listing_filters_by_day_and_orders_by_sequence(raw, tmp_path):
+    listing = _slices(raw, tmp_path, n=12)
+    f = dtcc.slice_files(TD, listing)
+    assert len(f) == 12 and f[0]["fileName"].endswith("_1.zip") and f[-1]["fileName"].endswith("_12.zip")
+
+
+def test_intraday_from_slices_matches_the_end_of_day_report(raw, tmp_path):
+    listing = _slices(raw, tmp_path)
+    got = dtcc.fetch_slices(TD, listing, cache=tmp_path / "cache", workers=4)
+    again = dtcc.fetch_slices(TD, listing, cache=tmp_path / "cache", workers=4)   # served from cache
+    assert len(got) == len(again) > 0
+    dtcc._YC[0] = DiscountCurve.flat(TD, 0.037)
+    res = dtcc.intraday_levels(got, TD, {"CDX.NA.IG": {"spread_bp": 59.0}})
+    ig = res["indices"]["CDX.NA.IG"]
+    full = dtcc.index_trades(dtcc.clean(raw), "CDX.NA.IG")
+    assert ig["trades"] == len(full)                          # same trades as the cumulative report
+    assert ig["low"] <= ig["vwap"] <= ig["high"] and 50 < ig["last"] < 70
+    assert ig["change"] == pytest.approx(ig["last"] - 59.0)
+    assert sum(s[2] for s in ig["series"]) > 0 and ig["series"] == sorted(ig["series"])
+    assert "CDX.NA.HY" in res["indices"] and 90 < res["indices"]["CDX.NA.HY"]["last"] < 120
