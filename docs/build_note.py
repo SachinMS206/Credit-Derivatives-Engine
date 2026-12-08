@@ -29,7 +29,7 @@ story = [
    "CVA with wrong-way risk, and adjoint (AAD) risk in JAX. It reconciles to Markit and QuantLib, runs daily on real "
    "Treasury, ICE spread and DTCC-reported CDX trade data through GitHub Actions, and is used to size a pre-registered CDX HY vs IG trade that is "
    "tracked live. A year of the DTCC tape adds a SOFR curve from reported swaps, liquidity and roll statistics from 196,000 CDX trades, "
-   "implied vols from 3,493 option trades and single-name curves for 25 names from 24,400 trades, and CDX levels intraday from the 20-second slice reports. 185 automated tests; every number below comes from the repository's scripts and tests."),
+   "implied vols from 3,493 option trades and single-name curves for 25 names from 24,400 trades, plus intraday CDX. 185 automated tests; every number below comes from the repository's scripts and tests."),
  P("1. Validation: does it price like the market?", h2),
 ]
 t = Table([
