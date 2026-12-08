@@ -28,8 +28,8 @@ story = [
    "CDX indices and index options, single-name CDS options, synthetic CDO tranches, structural (equity-implied) credit, "
    "CVA with wrong-way risk, and adjoint (AAD) risk in JAX. It reconciles to Markit and QuantLib, runs daily on real "
    "Treasury, ICE spread and DTCC-reported CDX trade data through GitHub Actions, and is used to size a pre-registered CDX HY vs IG trade that is "
-   "tracked live. A year of the DTCC tape (196,000 CDX trades) adds liquidity and index-roll statistics and implied vols from "
-   "3,493 real option trades (median at-the-money IG vol 35%). 177 automated tests; every number below comes from the repository's scripts and tests."),
+   "tracked live. A year of the DTCC tape adds a SOFR curve from reported swaps, liquidity and roll statistics from 196,000 CDX trades, "
+   "implied vols from 3,493 option trades and single-name curves for 25 names from 24,400 trades. 182 automated tests; every number below comes from the repository's scripts and tests."),
  P("1. Validation: does it price like the market?", h2),
 ]
 t = Table([
@@ -39,7 +39,7 @@ t = Table([
   ["Markit EUR reconciliation, negative rates", "1", "-16,070.73 vs -16,070.7"],
   ["QuantLib IsdaCdsEngine, random curves and trades", "300", "max upfront difference 1.1e-15"],
   ["QuantLib BlackCdsOptionEngine (CDS options)", "18", "forward within 0.5bp, premium within 2%"],
-  ["Real CDX IG trades, DTCC public tape (7 Dec 2026)", "200", "settlement cash within 0.9bp of notional"],
+  ["Real CDX IG trades, DTCC tape, SOFR curve from reported swaps", "200", "settlement cash within 0.009bp of notional"],
 ], colWidths=[85*mm, 18*mm, 67*mm])
 t.setStyle(TableStyle([("FONT", (0,0), (-1,-1), "Helvetica", 9), ("FONT", (0,0), (-1,0), "Helvetica-Bold", 9),
   ("TEXTCOLOR", (0,0), (-1,0), NAVY), ("LINEBELOW", (0,0), (-1,0), 0.6, NAVY), ("LINEBELOW", (0,1), (-1,-1), 0.25, colors.HexColor("#dddddd")),

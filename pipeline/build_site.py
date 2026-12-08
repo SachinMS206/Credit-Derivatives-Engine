@@ -233,6 +233,27 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                      + ("<p>Implied vols from real option trades (Pedersen model; payer or receiver inferred only where exactly "
                         "one is consistent with the premium):</p><table><tr><th>Index</th><th>ATM vol, latest</th><th>Range</th>"
                         f"<th>Payers</th></tr>{vrows}</table><img src='cdx_vols.png' alt='CDX implied vols'>" if vrows else ""))
+    snp = ROOT / "research" / "results_single_name.json"
+    if snp.exists():
+        sn = json.loads(snp.read_text())
+        ents = sorted(((k_, v_) for k_, v_ in sn["entities"].items() if v_.get("enough_data", True)),
+                      key=lambda kv: -kv[1]["trades"])[:15]
+        rows_ = ""
+        for k_, v_ in ents:
+            rng_ = v_.get("spread_5y_range_bp")
+            pd5 = v_.get("default_prob_5y")
+            flag = "" if v_.get("consistent", True) else " (quoted and cash prints disagree)"
+            rows_ += (f"<tr><td>{k_.title()}{flag}</td><td>{v_['sector']}</td><td>{v_['trades']:,}</td>"
+                      f"<td>{v_['spread_5y_latest_bp'] if v_['spread_5y_latest_bp'] is not None else 'n/a'}</td>"
+                      f"<td>{f'{rng_[0]:.0f}-{rng_[1]:.0f}' if rng_ else 'n/a'}</td><td>{len(v_['term_structure_bp'])}</td>"
+                      f"<td>{f'{pd5 * 100:.1f}%' if pd5 is not None else 'n/a'}</td></tr>")
+        cdx_html += (f"<h2>Single-name CDS from real trades (SEC-reported tape, {sn['period'][0]} to {sn['period'][1]})</h2>"
+                     "<p>Each single-name trade names its reference entity. Where only the settlement cash is reported, the "
+                     "direction is fixed by economics when only one is possible, or by nearby quoted trades on the same name; "
+                     "mis-keyed prints are dropped by a robust filter. Curves are bootstrapped through the ISDA engine on the "
+                     "SOFR curve.</p><table><tr><th>Entity</th><th>Type</th><th>Trades used</th><th>5y now (bp)</th>"
+                     f"<th>5y range (bp)</th><th>Tenors</th><th>5y default prob.</th></tr>{rows_}</table>"
+                     "<img src='single_names.png' alt='Single-name CDS curves'>")
     ec_html = ""
     ecp = ROOT / "research" / "results_equity_credit.json"
     if ecp.exists():
@@ -335,7 +356,8 @@ def main() -> None:
     if (ROOT / "charts" / "09_trade1.png").exists():
         shutil.copy(ROOT / "charts" / "09_trade1.png", SITE / "trade1.png")
     for src, dst in (("10_equity_credit.png", "equity_credit.png"), ("11_cva_wrong_way.png", "cva.png"),
-                     ("12_cdx_microstructure.png", "cdx_micro.png"), ("13_cdx_vols.png", "cdx_vols.png")):
+                     ("12_cdx_microstructure.png", "cdx_micro.png"), ("13_cdx_vols.png", "cdx_vols.png"),
+                     ("14_single_name_curves.png", "single_names.png")):
         if (ROOT / "charts" / src).exists():
             shutil.copy(ROOT / "charts" / src, SITE / dst)
     build_api_docs()
