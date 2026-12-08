@@ -6,3 +6,5 @@ ref/
 site/
 research/__pycache__/
 build/
+.coverage
+dist/
