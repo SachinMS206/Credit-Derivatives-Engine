@@ -201,6 +201,38 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                     f"<th>Engine vs reported cash</th></tr>{rows_}</table>"
                     f"<p class=m>{len(hist)} day(s) of history so far; the series builds daily. ICE OAS on the same day is a cash-bond "
                     "spread, so it sits at a different level (the index-cash basis).</p>")
+    msp = ROOT / "research" / "results_microstructure.json"
+    if msp.exists():
+        ms = json.loads(msp.read_text())
+        op = ms.get("options", {})
+        vrows = ""
+        for nm in ("CDX.NA.IG", "CDX.NA.HY"):
+            o_ = op.get(nm)
+            if o_ and o_.get("atm_vol_latest") is not None:
+                rng_ = o_["atm_vol_range"]
+                vrows += (f"<tr><td>{nm.replace('CDX.NA.', 'CDX ')}</td><td>{o_['atm_vol_latest'] * 100:.0f}%</td>"
+                          f"<td>{rng_[0] * 100:.0f}-{rng_[1] * 100:.0f}%</td><td>{o_['share_payers'] * 100:.0f}%</td></tr>")
+        lrows = ""
+        for nm in ("CDX.NA.IG", "CDX.NA.HY"):
+            q = ms["liquidity"].get(nm)
+            if q:
+                lrows += (f"<tr><td>{nm.replace('CDX.NA.', 'CDX ')}</td><td>{q['median_daily_trades']:.0f}</td>"
+                          f"<td>${q['median_daily_notional_bn']:.1f}bn</td><td>${q['trade_size_mm']['median']:.0f}m</td>"
+                          f"<td>{q['share_block_trades'] * 100:.0f}%</td></tr>")
+        roll_txt = ""
+        for r_ in ms.get("rolls", []):
+            roll_txt += (f"<li>{r_['index'].replace('CDX.NA.', 'CDX ')} roll on {r_['roll_date']} "
+                         f"({r_['old_maturity'][:7]} to {r_['new_maturity'][:7]}): new series took 80% of volume by "
+                         f"{r_['first_day_new_series_80pct_of_volume'] or 'n/a'}; median roll spread "
+                         f"{r_['median_roll_spread_after_roll']} {r_['unit']}</li>")
+        cdx_html += (f"<h2>How CDX trades: liquidity, rolls and implied vols ({ms['period'][0]} to {ms['period'][1]})</h2>"
+                     "<table><tr><th>On-the-run</th><th>Median trades/day</th><th>Median notional/day</th>"
+                     f"<th>Median trade</th><th>Block trades</th></tr>{lrows}</table>"
+                     + (f"<ul>{roll_txt}</ul>" if roll_txt else "")
+                     + "<img src='cdx_micro.png' alt='CDX liquidity and roll'>"
+                     + ("<p>Implied vols from real option trades (Pedersen model; payer or receiver inferred only where exactly "
+                        "one is consistent with the premium):</p><table><tr><th>Index</th><th>ATM vol, latest</th><th>Range</th>"
+                        f"<th>Payers</th></tr>{vrows}</table><img src='cdx_vols.png' alt='CDX implied vols'>" if vrows else ""))
     ec_html = ""
     ecp = ROOT / "research" / "results_equity_credit.json"
     if ecp.exists():
@@ -302,7 +334,8 @@ def main() -> None:
         shutil.copy(ROOT / "charts" / "06_credit_timing.png", SITE / "credit_timing.png")
     if (ROOT / "charts" / "09_trade1.png").exists():
         shutil.copy(ROOT / "charts" / "09_trade1.png", SITE / "trade1.png")
-    for src, dst in (("10_equity_credit.png", "equity_credit.png"), ("11_cva_wrong_way.png", "cva.png")):
+    for src, dst in (("10_equity_credit.png", "equity_credit.png"), ("11_cva_wrong_way.png", "cva.png"),
+                     ("12_cdx_microstructure.png", "cdx_micro.png"), ("13_cdx_vols.png", "cdx_vols.png")):
         if (ROOT / "charts" / src).exists():
             shutil.copy(ROOT / "charts" / src, SITE / dst)
     build_api_docs()
