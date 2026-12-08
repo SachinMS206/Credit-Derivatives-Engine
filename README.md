@@ -1,12 +1,24 @@
 # Credit Derivatives Engine
 
+[![tests](https://github.com/SachinMS206/Credit-Derivatives-Engine/actions/workflows/tests.yml/badge.svg)](https://github.com/SachinMS206/Credit-Derivatives-Engine/actions/workflows/tests.yml)
+[![API docs](https://img.shields.io/badge/docs-API-1f63b8)](https://sachinms206.github.io/Credit-Derivatives-Engine/api/creditengine.html)
+
 A credit derivatives pricing and risk library written from scratch in Python. It covers:
 
 - **single-name CDS** under the ISDA Standard Model;
 - **CDS indices** (CDX / iTraxx): intrinsic value, basis and skew adjustment;
 - **index options** with front-end protection (Pedersen model);
 - **synthetic CDO tranches**: Gaussian and Student-t copulas, plus base correlation;
-- **trading simulations**: every trade fully revalued, with a P&L explain that has to close.
+- **trading simulations**: every trade fully revalued, with a P&L explain that has to close;
+- **single-name CDS options**: knockout Black on the ISDA forward spread, checked against QuantLib;
+- **equity-implied credit**: Merton and CreditGrades, bridged into ISDA hazard curves;
+- **counterparty risk**: CVA on a CDS with wrong-way risk, semi-analytic and Monte Carlo;
+- **adjoint (AAD) risk**: JAX gradients through the ISDA legs and the bootstrap, giving exact bucketed CS01 for a whole book in one pass.
+
+```bash
+pip install "git+https://github.com/SachinMS206/Credit-Derivatives-Engine"            # core
+pip install "creditengine[aad] @ git+https://github.com/SachinMS206/Credit-Derivatives-Engine"   # + JAX risk
+```
 
 **Live dashboard:** [sachinms206.github.io/Credit-Derivatives-Engine](https://sachinms206.github.io/Credit-Derivatives-Engine/). It shows real Treasury, SOFR and ICE IG/HY spreads priced through the engine, an intraday spread nowcast refreshed every 15 minutes in US hours, and a hash-chained forward test.
 
@@ -18,11 +30,15 @@ creditengine/
   curves.py    ISDA discount-curve bootstrap (deposits + swaps), piecewise-flat hazard curves
   cds.py       ISDA standard model: legs, upfront <-> spread, hazard bootstrap, CS01/RR01/IR01/JTD/theta
   index.py     intrinsic value, index basis, skew adjustment, Pedersen index options, Black comparison
+  cds_option.py  single-name CDS options: forward legs from the ISDA engine, knockout Black, implied vol
   tranche.py   ASB recursion, Gaussian / Student-t / regime-mixture copulas, compound + base correlation, LHP
+  structural.py  Merton and CreditGrades equity-implied credit; bridge to ISDA hazard curves
+  cva.py       CVA on a bought CDS with a Gaussian-copula wrong-way-risk link
+  aad.py       JAX adjoint: PV gradients to hazards, bucketed CS01 via the implicit-function theorem
   sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
   market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
 scripts/run_all.py   reproduces every number and chart below (~6 min)
-tests/               104 tests
+tests/               164 tests
 pipeline/            data fetch (FRED, Tiingo) and dashboard build, run by GitHub Actions
 research/            pre-registration, credit-timing study, hash-chained forward log
 ```
@@ -262,9 +278,37 @@ The studies above ask whether a *signal* works. This asks the trader's question:
 
 It is a paper trade on ICE OAS proxies rather than dealer CDX quotes, and one trade is not evidence of skill; the point is the workflow from view to CS01-based sizing to rule-based risk management, with the record kept honestly whichever way it goes.
 
+## 11. Equity-implied credit: does the stock market price credit like the bond market?
+
+[`creditengine/structural.py`](creditengine/structural.py) implements **Merton (1974)** and **CreditGrades** (Finger et al. 2002), the model capital-structure desks use to compare a company's equity with its credit. In CreditGrades, default comes when assets first hit an *uncertain* barrier, which gives positive short-dated spreads where Merton gives almost none.
+
+* **Validation.** The closed-form CreditGrades spread equals direct numerical integration of its survival curve to 1e-7 relative, and the survival curve agrees with a Brownian-bridge Monte Carlo of the barrier model. `hazard_curve_from_survival` turns any model survival curve into an ISDA hazard curve, so equity-implied credit prices through the same engine as market CDS.
+* **Real-data test** ([`research/equity_credit.py`](research/equity_credit.py)). CreditGrades on the S&P 500 and VIX, with debt tied to the index's 5-year trend, against the Gilchrist-Zakrajsek corporate bond spread. Two parameters were fitted on 2003-14, then frozen. **Out of sample (2015-2026, 142 months), the monthly-change correlation is 0.89**; the level correlation is 0.55 and the RMSE 53bp. The latest reading (Oct 2026) has bonds about 47bp tighter than equity implies, but that is within the normal range (z = -0.6).
+* **Disclosed change.** The first run held debt fixed for 23 years, so model leverage drifted to nothing and the model spread fell to 3bp. That was a design error, fixed by tying debt to the equity trend; both versions are recorded in the script and results file.
+
+![Equity-implied vs bond spread](charts/10_equity_credit.png)
+
+It is an index-level illustration (SPY is not the bond issuers' equity, and GZ is a bond spread, not CDS), and descriptive: no trading rule is claimed.
+
+## 12. Counterparty risk: CVA with wrong-way risk
+
+[`creditengine/cva.py`](creditengine/cva.py) prices the CVA on CDS protection bought from a dealer who can default, with the dealer's and reference entity's default times linked by a Gaussian copula (Hull and White 2001; Brigo and Chourdakis 2009). At the dealer's default, the reference curve is re-marked conditionally and the CDS revalued on it. A semi-analytic integral is checked against direct copula simulation (agreement within Monte Carlo error at every correlation tested).
+
+![CVA by correlation](charts/11_cva_wrong_way.png)
+
+Buying protection on a 200bp name from a weak (150bp) dealer costs 3bp running with independent defaults, but 16bp at 50% correlation and 29bp at 90%: that is wrong-way risk. With a strong (50bp) dealer, CVA peaks near 70% correlation and then falls, because at very high correlation the riskier reference entity almost always defaults first, so the dealer rarely gets the chance to fail while owing.
+
+## 13. Single-name CDS options
+
+[`creditengine/cds_option.py`](creditengine/cds_option.py) prices knockout payer and receiver options on a single-name CDS with Black's formula on the forward par spread, with the forward protection and forward risky annuity taken from the ISDA engine. Non-knockout payers add the front-end protection. Tests cover put-call parity, the zero-vol limit, implied-vol round trips, and agreement with QuantLib's `BlackCdsOptionEngine` (forward spreads within 0.5bp, premiums within 2% or one vol point across strikes, vols and hazard levels; the residual is ISDA-exact vs QuantLib midpoint underlying).
+
+## 14. Adjoint (AAD) risk with JAX
+
+[`creditengine/aad.py`](creditengine/aad.py) re-expresses the ISDA legs as a pure JAX function of the hazard rates (same exact integrals; the PV matches the engine to 1e-16). One reverse pass gives the derivative to every hazard node, and **bucketed CS01 to the quoted par spreads** follows from the implicit-function theorem through the bootstrap, instead of one full re-bootstrap per tenor. Results match central finite differences to 1e-6. A whole book is padded to common shapes and evaluated in one compiled, vectorised call: on a 1,000-trade, 6-tenor book, a warm AAD pass takes 0.8s against 2.4s for bump-and-reprice (with a one-off ~2s compile), and gives exact rather than finite-difference derivatives.
+
 ## Data
 
-Sections 6–9 use real data: FRED and Tiingo. There is no free source of single-name CDS curves or CDX constituents, so sections 2–5 run on a **seeded synthetic market**, labelled as such:
+Sections 6–11 use real data: FRED, Tiingo and the Gilchrist-Zakrajsek spread (Federal Reserve). There is no free source of single-name CDS curves or CDX constituents, so sections 2–5 run on a **seeded synthetic market**, labelled as such:
 - 125 names with log-normally dispersed spreads around a CDX-IG-like level;
 - IG-shaped curves;
 - a USD swap curve;
@@ -276,7 +320,7 @@ Every function takes real quotes in the same format. The ISDA validation above u
 
 ```bash
 pip install -e ".[test]"
-pytest -q                      # 104 tests, ~30s
+pytest -q                      # 164 tests, ~1 min
 python scripts/run_all.py      # every number and chart above, ~6 min
 ```
 
@@ -288,3 +332,10 @@ python scripts/run_all.py      # every number and chart above, ~6 min
 - Andersen, L., Sidenius, J., Basu, S. (2003), "All your hedges in one basket", *Risk*
 - Li, D. (2000), "On default correlation: a copula function approach", *Journal of Fixed Income*
 - White, R. (2013), *The Pricing and Risk Management of Credit Default Swaps, with a Focus on the ISDA Model*, OpenGamma
+- Merton, R. (1974), "On the pricing of corporate debt", *Journal of Finance*
+- Finger, C. et al. (2002), *CreditGrades Technical Document*, RiskMetrics Group
+- Gilchrist, S., Zakrajsek, E. (2012), "Credit spreads and business cycle fluctuations", *American Economic Review*
+- Hull, J., White, A. (2001), "Valuing credit default swaps II: modeling default correlations", *Journal of Derivatives*
+- Hull, J., White, A. (2003), "The valuation of credit default swap options", *Journal of Derivatives*
+- Brigo, D., Chourdakis, K. (2009), "Counterparty risk for credit default swaps", *International Journal of Theoretical and Applied Finance*
+- Giles, M., Glasserman, P. (2006), "Smoking adjoints: fast Monte Carlo Greeks", *Risk*

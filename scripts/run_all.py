@@ -329,6 +329,11 @@ def main():
     tranches(yc, curves)
     tranche_hedge(yc, curves)
     curve_trade(yc, 200 if args.quick else 1000)
+    # sections 11-12 (real-data structural study and CVA chart) live in research/
+    import subprocess
+    import sys as _sys
+    for script in ("research/equity_credit.py", "research/cva_wrong_way.py"):
+        subprocess.run([_sys.executable, str(pathlib.Path(__file__).resolve().parents[1] / script)], check=True)
     R["runtime_seconds"] = time.time() - t0
     (RS / "results.json").write_text(json.dumps(R, indent=1, default=float))
     print(f"\nDone in {R['runtime_seconds']:.0f}s")

@@ -169,6 +169,22 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                     f"<td>${t['net_carry_usd_per_year']:,}</td><td><b>${t['pnl_usd']:,}</b> ({t['last_mark']})</td></tr></table>"
                     "<img src='trade1.png' alt='Trade 1 residual and P&L'>")
         trade_html = "<h2>Trade 1: CDX HY vs IG compression (live paper trade)</h2>" + intro + body
+    ec_html = ""
+    ecp = ROOT / "research" / "results_equity_credit.json"
+    if ecp.exists():
+        ec = json.loads(ecp.read_text())
+        o, l = ec["out_of_sample"], ec["latest"]
+        ec_html = (f"<h2>Equity-implied credit (CreditGrades)</h2><p>The structural model turns the S&P 500 and VIX into an "
+                   f"implied 5y corporate spread, fitted on 2003-14 and then frozen. Out of sample ({o['months']} months) it tracks the "
+                   f"Gilchrist-Zakrajsek bond spread with a monthly-change correlation of {o['corr_monthly_changes']:.2f} "
+                   f"(level correlation {o['corr_levels']:.2f}, RMSE {o['rmse_bp']:.0f}bp). Latest ({l['month']}): bonds "
+                   f"{l['gz_bp']:.0f}bp vs equity-implied {l['model_bp']:.0f}bp, a gap of {l['gap_bp']:+.0f}bp "
+                   f"(z = {l['gap_z_vs_oos']:+.1f} vs its out-of-sample history). Descriptive, index level: not a trading signal.</p>"
+                   "<img src='equity_credit.png' alt='Equity-implied vs bond-market credit spread'>")
+    if (ROOT / "research" / "results_cva.json").exists():
+        ec_html += ("<h2>Counterparty risk: CVA and wrong-way risk</h2><p>CVA on 5y protection bought on a 200bp name, by default "
+                    "correlation between dealer and reference entity (Gaussian copula). Semi-analytic lines, Monte Carlo dots.</p>"
+                    "<img src='cva.png' alt='CVA by default correlation'>")
     r = live["ratings_oas_bp"]
     tp = live["treasury_par_pct"]
     gen = datetime.fromisoformat(live["generated"]).strftime("%d %b %Y %H:%M UTC")
@@ -193,7 +209,7 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 .checks{{list-style:none;padding:0}} a{{color:#1f63b8}} @media(max-width:720px){{.row{{grid-template-columns:1fr}}}}
 </style></head><body>
 <h1>Credit Derivatives Engine: live</h1>
-<p class=m>Updated {gen} · rates and spreads as of {live['curve_date']} / {live['IG']['oas_date']} · <a href="{REPO}">source and validation on GitHub</a></p>
+<p class=m>Updated {gen} · rates and spreads as of {live['curve_date']} / {live['IG']['oas_date']} · <a href="{REPO}">source and validation on GitHub</a> · <a href="api/creditengine.html">API docs</a></p>
 <div class=strip>
 <div class=k><span>IG OAS</span><b>{f(live['IG']['spread_used_bp'], 0)}bp</b><span>{live['IG']['percentile_3y'] * 100:.0f}th pct, 3y</span></div>
 <div class=k><span>HY OAS</span><b>{f(live['HY']['spread_used_bp'], 0)}bp</b><span>{live['HY']['percentile_3y'] * 100:.0f}th pct, 3y</span></div>
@@ -217,6 +233,7 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 <div class=row><img src="spreads.png" alt="IG and HY spread history"><img src="curve.png" alt="Treasury curve"></div>
 
 {trade_html}
+{ec_html}
 <h2>Systematic credit timing: live forward test</h2>
 <p>A pre-registered study (<a href="{REPO}/blob/main/research/PREREGISTRATION.md">committed before the data was downloaded</a>) of four signals for timing duration-hedged high-yield exposure. <b>It failed its pass criteria</b> (backtest below). Simply holding hedged HY beat every timing signal. The signal is still published and hash-chained each day, so its live record builds up and can't be edited after the fact. It is a record, not a recommendation.</p>
 {sig_html}
@@ -226,6 +243,17 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 {study2_html}
 <p class=m>Data: FRED (Treasury yields, SOFR, ICE BofA spreads, Moody's, VIX) and Tiingo (ETF prices). Not investment advice.</p>
 </body></html>"""
+
+
+def build_api_docs() -> None:
+    """API reference from the docstrings (pdoc), published at /api/. Skipped if pdoc is missing."""
+    try:
+        import pdoc
+    except ImportError:
+        return
+    import creditengine
+    pdoc.render.configure(docformat="markdown", footer_text=f"creditengine {creditengine.__version__}")
+    pdoc.pdoc("creditengine", output_directory=SITE / "api")   # submodules are included
 
 
 def main() -> None:
@@ -241,6 +269,10 @@ def main() -> None:
         shutil.copy(ROOT / "charts" / "06_credit_timing.png", SITE / "credit_timing.png")
     if (ROOT / "charts" / "09_trade1.png").exists():
         shutil.copy(ROOT / "charts" / "09_trade1.png", SITE / "trade1.png")
+    for src, dst in (("10_equity_credit.png", "equity_credit.png"), ("11_cva_wrong_way.png", "cva.png")):
+        if (ROOT / "charts" / src).exists():
+            shutil.copy(ROOT / "charts" / src, SITE / dst)
+    build_api_docs()
     (SITE / "index.html").write_text(page(live, research, log))
     print("site built", datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
