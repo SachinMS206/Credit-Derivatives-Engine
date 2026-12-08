@@ -16,5 +16,20 @@
     "hy_side": "sell protection",
     "ig_side": "buy protection, CS01 = beta x HY CS01"
   },
-  "status": "AWAITING_ENTRY"
+  "status": "OPEN",
+  "exit_reason": null,
+  "entry_date": "2026-12-07",
+  "maturity": "2031-12-20",
+  "hy_notional": 10000000,
+  "ig_notional": 34737052,
+  "net_carry_usd_per_year": 152629,
+  "pnl_usd": 0,
+  "last_mark": "2026-12-07",
+  "days_held": 0,
+  "series": [
+    {
+      "date": "2026-12-07",
+      "pnl": 0
+    }
+  ]
 }

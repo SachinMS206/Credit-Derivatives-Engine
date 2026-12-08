@@ -1,7 +1,52 @@
 {
  "note": "real on-the-run CDX levels (DTCC tape); Trade 1 rules still run on the registered OAS proxies",
- "status": "AWAITING_ENTRY",
+ "status": "OPEN",
  "levels": [
+  {
+   "date": "2026-11-30",
+   "ig_bp": 60.669,
+   "hy_bp": 364.98,
+   "hy_price": 105.4118,
+   "X_cdx_bp": 142.32,
+   "ig_trades": 353,
+   "hy_trades": 390
+  },
+  {
+   "date": "2026-12-01",
+   "ig_bp": 60.409,
+   "hy_bp": 365.44,
+   "hy_price": 105.3764,
+   "X_cdx_bp": 143.74,
+   "ig_trades": 328,
+   "hy_trades": 394
+  },
+  {
+   "date": "2026-12-02",
+   "ig_bp": 59.216,
+   "hy_bp": 360.52,
+   "hy_price": 105.5782,
+   "X_cdx_bp": 143.2,
+   "ig_trades": 357,
+   "hy_trades": 312
+  },
+  {
+   "date": "2026-12-03",
+   "ig_bp": 58.941,
+   "hy_bp": 361.34,
+   "hy_price": 105.5406,
+   "X_cdx_bp": 145.03,
+   "ig_trades": 315,
+   "hy_trades": 320
+  },
+  {
+   "date": "2026-12-04",
+   "ig_bp": 58.897,
+   "hy_bp": 363.74,
+   "hy_price": 105.4472,
+   "X_cdx_bp": 147.59,
+   "ig_trades": 350,
+   "hy_trades": 335
+  },
   {
    "date": "2026-12-07",
    "ig_bp": 60.035,
@@ -10,6 +55,14 @@
    "X_cdx_bp": 150.22,
    "ig_trades": 373,
    "hy_trades": 318
+  }
+ ],
+ "entry_date": "2026-12-07",
+ "marks": [
+  {
+   "date": "2026-12-07",
+   "pnl": 0,
+   "pnl_proxy": 0
   }
  ]
 }
