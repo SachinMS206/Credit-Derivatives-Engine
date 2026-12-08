@@ -195,8 +195,8 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
         cdx_html = (f"<h2>Real CDX trades (DTCC public tape, {last_d})</h2><p>Every on-the-run CDX trade reported to the DTCC swap "
                     "data repository that day, notional-weighted. HY trades in price and is converted to a quoted spread through the "
                     "ISDA engine. The last column is the engine checked against the market: the median gap between the settlement "
-                    "cash the engine computes from each trade's level and the cash actually reported (bp of notional; the engine "
-                    "discounts on Treasuries, the market on SOFR swaps).</p>"
+                    "cash the engine computes from each trade's level and the cash actually reported (bp of notional; discounting on the SOFR curve "
+                    "built from the same day's reported SOFR swaps, the market's own discount curve).</p>"
                     "<table><tr><th>Contract</th><th>Maturity</th><th>Avg level</th><th>Range</th><th>Trades</th><th>Notional</th>"
                     f"<th>Engine vs reported cash</th></tr>{rows_}</table>"
                     f"<p class=m>{len(hist)} day(s) of history so far; the series builds daily. ICE OAS on the same day is a cash-bond "
@@ -290,7 +290,7 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 <table><tr><th>Index</th><th>Last close</th><th>Move today (bp)</th><th>Nowcast</th><th>β credit / β rates (bp per 1%)</th><th>Out-of-sample R²</th></tr>{nowcast('IG')}{nowcast('HY')}</table>
 
 <h2>Live pricing through the ISDA engine</h2>
-<p class=note>OAS is a cash-bond spread, not a CDS quote (real CDX trades are in the next section). These are hypothetical 5y index contracts quoted at the live spread, at standard coupons (IG 100bp, R=40%; HY 500bp, R=30%), discounted on the bootstrapped Treasury curve. The pricing is the same ISDA code that reconciles to Markit to $0.0004 on $10m.</p>
+<p class=note>OAS is a cash-bond spread, not a CDS quote (real CDX trades are in the next section). These are hypothetical 5y index contracts quoted at the live spread, at standard coupons (IG 100bp, R=40%; HY 500bp, R=30%), discounted on {live.get('discount_curve', 'US Treasuries')}. The pricing is the same ISDA code that reconciles to Markit to $0.0004 on $10m.</p>
 <table><tr><th>Contract</th><th>Spread (bp)</th><th>Coupon</th><th>Upfront</th><th>Price</th><th>Risky dur.</th><th>CS01 / $10m</th><th>JTD / $10m</th><th>5y default prob.</th></tr>{contract_rows('IG')}{contract_rows('HY')}</table>
 <p class=m>Index options (Pedersen model, expiry {live['IG']['contract']['options']['expiry']}, vol = 3m realised spread vol: IG {live['IG']['realised_vol_3m'] * 100:.0f}%, HY {live['HY']['realised_vol_3m'] * 100:.0f}%), premium in bp upfront:</p>
 <table><tr><th>Contract</th><th>Strike (bp)</th><th>Payer</th><th>Receiver</th></tr>{option_rows('IG')}{option_rows('HY')}</table>

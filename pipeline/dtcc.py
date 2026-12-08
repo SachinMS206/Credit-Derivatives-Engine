@@ -41,6 +41,8 @@ from creditengine import live  # noqa: E402
 OUT = ROOT / "data" / "cdx_daily.csv"
 OPT_OUT = ROOT / "data" / "cdx_options_daily.csv"
 VOL_OUT = ROOT / "data" / "cdx_option_vols.csv"
+SOFR_OUT = ROOT / "data" / "sofr_curve.csv"
+SOFR_TENORS_M = [1, 2, 3, 4, 6, 9, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 144, 180, 240, 300, 360, 480, 600]
 TRADES_DIR = ROOT / "data" / "cdx_trades"
 INDICES = {"CDX.NA.IG": {"coupon": 0.01, "recovery": 0.4}, "CDX.NA.HY": {"coupon": 0.05, "recovery": 0.3}}
 URLS = [
@@ -190,6 +192,7 @@ def trade_records(df: pd.DataFrame, trade_date: date) -> pd.DataFrame:
         "date": trade_date.isoformat(), "ts": x["ts"].dt.strftime("%Y-%m-%dT%H:%M:%SZ"), "index": x["index"],
         "maturity": x["Expiration Date"], "spread_bp": x["spread_bp"].round(4), "price": x["price"].round(4),
         "notional": x["notional"], "capped": x["capped"],
+        "cash_frac": (x["cash"] / x["notional"]).round(8),
         "block": x["Block trade election indicator"].astype(str) == "True",
         "platform": x["Platform identifier"], "cleared": x["Cleared"],
         "same_day": x["ts"].dt.date == trade_date})
@@ -205,6 +208,55 @@ def store_trades(rec: pd.DataFrame, trade_date: date) -> None:
         old = pd.read_csv(f)
         rec = pd.concat([old[old["date"] != trade_date.isoformat()], rec], ignore_index=True)
     rec.sort_values(["date", "ts"]).to_csv(f, index=False, compression="gzip")
+
+
+# ------------------------------------------------- SOFR curve from swaps ----
+
+def sofr_par_rates(raw: pd.DataFrame, trade_date: date) -> pd.DataFrame:
+    """Par SOFR OIS rates by tenor from the day's reported spot-starting swaps.
+
+    Keeps new, live USD SOFR OIS trades that start on the spot date (T+2 New
+    York business days), so forward-starting, IMM-dated and off-market
+    (fee-carrying) trades are excluded; tenors are snapped to standard ones
+    and the median fixed rate is taken per tenor, which makes the curve robust
+    to the occasional mis-keyed or off-market print.
+    """
+    from creditengine import dates as D
+    df = clean(raw)
+    spot = D.add_business_days(trade_date, 2)
+    x = df[(df["UPI FISN"].astype(str) == "NA/Swap OIS USD")
+           & (df["UPI Underlier Name"].astype(str) == "USD-SOFR-OIS Compound")
+           & (df["Effective Date"].astype(str) == spot.isoformat())
+           & (df["ts"].dt.date == trade_date)].copy()
+    rate = pd.to_numeric(x["Fixed rate-Leg 1"], errors="coerce").fillna(pd.to_numeric(x["Fixed rate-Leg 2"], errors="coerce"))
+    x["rate"] = rate
+    x = x[x["rate"].between(-0.01, 0.2) & (x["notional"] > 0)]
+    months = (pd.to_datetime(x["Expiration Date"]) - pd.Timestamp(spot)).dt.days / 30.4375
+    snap = months.apply(lambda m: min(SOFR_TENORS_M, key=lambda t: abs(t - m)))
+    ok = (months - snap).abs() <= np.maximum(0.6, 0.02 * snap)        # within a few days of the tenor
+    x = x[ok].assign(tenor_m=snap[ok])
+    g = x.groupby("tenor_m")["rate"].agg(["median", "count"]).reset_index()
+    g = g[(g["count"] >= 2) | (g["tenor_m"] <= 12)]
+    if len(g) >= 3:   # drop a tenor more than 25bp from its neighbours' median (a stray print)
+        nb = g["median"].rolling(3, center=True, min_periods=2).median()
+        g = g[(g["median"] - nb).abs() <= 0.0025]
+    return pd.DataFrame({"date": trade_date.isoformat(), "tenor_m": g["tenor_m"].astype(int),
+                         "rate": g["median"].round(6), "trades": g["count"].astype(int)})
+
+
+def store_sofr(rows: pd.DataFrame, trade_date: date) -> None:
+    if rows.empty:
+        return
+    if SOFR_OUT.exists():
+        old = pd.read_csv(SOFR_OUT)
+        rows = pd.concat([old[old["date"] != trade_date.isoformat()], rows], ignore_index=True)
+    rows.sort_values(["date", "tenor_m"]).to_csv(SOFR_OUT, index=False)
+
+
+def sofr_curve(d: date, max_age_days: int = 5):
+    """Bootstrapped SOFR discount curve from the stored par rates (see creditengine.live.sofr_curve)."""
+    out = live.sofr_curve(d, SOFR_OUT, max_age_days)
+    return out[0] if out else None
 
 
 # ----------------------------------------------------- index-option vols ----
@@ -324,7 +376,13 @@ def read_report(path_or_bytes) -> pd.DataFrame:
     return pd.read_csv(p, low_memory=False)
 
 
-def curve_for(d: date):
+def curve_for(d: date, prefer_sofr: bool = True):
+    """SOFR OIS curve built from that day's reported swaps when available (the
+    market's discount curve for cleared CDS), otherwise Treasuries."""
+    if prefer_sofr:
+        yc = sofr_curve(d)
+        if yc is not None:
+            return yc
     fred = pd.read_csv(ROOT / "data" / "fred.csv", parse_dates=["date"]).set_index("date")
     row = fred[fred.index <= pd.Timestamp(d)].dropna(subset=["ust_5y"]).iloc[-1]
     return live.treasury_curve(d, {k: (None if pd.isna(v) else float(v)) for k, v in row.items()})
@@ -358,10 +416,16 @@ def process(raw: pd.DataFrame, d: date) -> list[dict]:
     return rows
 
 
-def fetch(d: date) -> bytes | None:
+RATES_URLS = [
+    "https://pddata.dtcc.com/ppd/api/report/cumulative/cftc/CFTC_CUMULATIVE_RATES_{d}.zip",
+    "https://kgc0418-tdw-data-0.s3.amazonaws.com/cftc/eod/CFTC_CUMULATIVE_RATES_{d}.zip",
+]
+
+
+def fetch(d: date, urls: list[str] | None = None) -> bytes | None:
     import urllib.request
     tag = d.strftime("%Y_%m_%d")
-    for u in URLS:
+    for u in urls or URLS:
         try:
             req = urllib.request.Request(u.format(d=tag), headers={"User-Agent": "Mozilla/5.0 (research; github.com/SachinMS206)"})
             with urllib.request.urlopen(req, timeout=60) as r:
@@ -436,6 +500,11 @@ def main(argv: list[str]) -> None:
                 days.append(d)
             d -= timedelta(days=1)
     for d in sorted(days):
+        rb = fetch(d, RATES_URLS)
+        if rb is not None:
+            sr = sofr_par_rates(read_report(rb), d)
+            store_sofr(sr, d)
+            print(d, "SOFR tenors:", len(sr))
         b = fetch(d)
         if b is None:
             print(f"{d}: no report")
