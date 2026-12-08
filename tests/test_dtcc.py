@@ -101,3 +101,27 @@ def test_option_type_inference_recovers_a_known_payer_and_receiver():
     v = dtcc.option_vols(pd.DataFrame(rows), TD, yc, {"CDX.NA.IG": idx, "CDX.NA.HY": pd.DataFrame()})
     assert list(v["type"]) == ["payer", "receiver"]
     assert np.allclose(v["vol"], 0.45, atol=1e-4)
+
+
+RATES_FIX = ROOT / "tests" / "fixtures" / "dtcc_rates_sample_2026_12_07.csv"
+
+
+def test_sofr_par_rates_from_reported_swaps():
+    r = dtcc.sofr_par_rates(pd.read_csv(RATES_FIX, low_memory=False), TD)
+    assert {12, 60, 120, 360} <= set(r["tenor_m"])
+    assert r["rate"].between(0.04, 0.05).all()                 # SOFR swaps ~4.5-4.8% that day
+    assert (r["trades"] >= 2).all() or (r["tenor_m"] <= 12).any()
+
+
+def test_sofr_curve_closes_the_gap_to_real_cdx_cash(tmp_path, monkeypatch, raw):
+    """Discounting on the SOFR curve built from the day's reported swaps, the
+    engine's settlement cash matches reported CDX IG cash to a few hundredths
+    of a basis point of notional (vs ~0.9bp on Treasuries)."""
+    monkeypatch.setattr(dtcc, "SOFR_OUT", tmp_path / "sofr.csv")
+    dtcc.store_sofr(dtcc.sofr_par_rates(pd.read_csv(RATES_FIX, low_memory=False), TD), TD)
+    rows_sofr, _ = dtcc.summarise(raw, TD, dtcc.curve_for(TD))
+    rows_ust, _ = dtcc.summarise(raw, TD, dtcc.curve_for(TD, prefer_sofr=False))
+    ig_s = next(r for r in rows_sofr if r["index"] == "CDX.NA.IG")
+    ig_u = next(r for r in rows_ust if r["index"] == "CDX.NA.IG")
+    assert ig_s["cash_check_median_bp"] < 0.1
+    assert ig_s["cash_check_median_bp"] < ig_u["cash_check_median_bp"] / 5

@@ -73,6 +73,31 @@ def treasury_curve(asof: date, yields_pct: dict[str, float]) -> DiscountCurve:
     return bootstrap_discount_curve(CurveInstruments(asof, deps, swaps))
 
 
+def sofr_curve(asof: date, path: Path | None = None, max_age_days: int = 5) -> tuple[DiscountCurve, str] | None:
+    """SOFR OIS discount curve bootstrapped from par rates stored by the DTCC
+    pipeline (data/sofr_curve.csv: spot-starting SOFR swaps reported that day).
+
+    Returns (curve, rates_date), or None if no rates within ``max_age_days``.
+    Short tenors are single-payment (ACT/360 simple); 1y+ swaps pay annual ACT/360.
+    """
+    path = path or DATA / "sofr_curve.csv"
+    if not path.exists():
+        return None
+    with path.open() as fh:
+        rows = [r for r in csv.DictReader(fh) if date.fromisoformat(r["date"]) <= asof]
+    if not rows:
+        return None
+    last = max(r["date"] for r in rows)
+    if (asof - date.fromisoformat(last)).days > max_age_days:
+        return None
+    r = [(int(x["tenor_m"]), float(x["rate"])) for x in rows if x["date"] == last]
+    deps = [Deposit(m, v) for m, v in r if m < 12]
+    swaps = [Swap(m // 12, v, 12, "act360") for m, v in r if m >= 12 and m % 12 == 0]
+    if len(swaps) < 3:
+        return None
+    return bootstrap_discount_curve(CurveInstruments(asof, deps, swaps)), last
+
+
 @dataclass
 class Nowcast:
     name: str
@@ -186,7 +211,9 @@ def build_live(now: datetime | None = None) -> dict:
     if curve_date is None:
         raise RuntimeError("no Treasury yields in the data")
     asof: date = curve_date
-    yc = treasury_curve(asof, yld)
+    yc_ust = treasury_curve(asof, yld)
+    so = sofr_curve(asof)
+    yc, discount_curve = (so[0], f"SOFR OIS from DTCC-reported swaps ({so[1]})") if so else (yc_ust, "US Treasuries")
     etf_path = DATA / "etf_daily.csv"
     ed, er = load_csv(etf_path) if etf_path.exists() else (None, None)
     quotes = {}
@@ -196,7 +223,8 @@ def build_live(now: datetime | None = None) -> dict:
 
     out = {"generated": now.isoformat(timespec="seconds"), "curve_date": asof.isoformat(),
            "treasury_par_pct": yld,
-           "zero_rates_pct": {str(t): yc.zero_rate(D.add_months(asof, 12 * t)) * 100 for t in (1, 2, 3, 5, 7, 10, 20, 30)},
+           "zero_rates_pct": {str(t): yc_ust.zero_rate(D.add_months(asof, 12 * t)) * 100 for t in (1, 2, 3, 5, 7, 10, 20, 30)},
+           "discount_curve": discount_curve,
            "sofr_pct": last_valid(fd, fr["sofr"])[1], "vix": last_valid(fd, fr["vix"])[1]}
 
     specs = [("IG", "ig_oas", "LQD", "IEF", 100, 0.4), ("HY", "hy_oas", "HYG", "IEI", 500, 0.3)]
