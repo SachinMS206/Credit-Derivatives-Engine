@@ -21,7 +21,7 @@ pip install "git+https://github.com/SachinMS206/Credit-Derivatives-Engine"      
 pip install "creditengine[aad] @ git+https://github.com/SachinMS206/Credit-Derivatives-Engine"   # + JAX risk
 ```
 
-**Live dashboard:** [sachinms206.github.io/Credit-Derivatives-Engine](https://sachinms206.github.io/Credit-Derivatives-Engine/). It shows real Treasury, SOFR and ICE IG/HY spreads priced through the engine, an intraday spread nowcast refreshed every 15 minutes in US hours, and a hash-chained forward test.
+**Live dashboard:** [sachinms206.github.io/Credit-Derivatives-Engine](https://sachinms206.github.io/Credit-Derivatives-Engine/). It shows real Treasury, SOFR and ICE IG/HY spreads priced through the engine, every on-the-run CDX trade from the DTCC public tape (with the engine checked against each trade's reported cash), an intraday spread nowcast refreshed every 15 minutes in US hours, the live Trade 1 position, and a hash-chained forward test.
 
 The core library has no dependencies beyond NumPy and SciPy. QuantLib is used only in the tests, as an independent check.
 
@@ -56,6 +56,7 @@ A pricer is only useful if it matches the numbers the market settles on. The CDS
 | **ISDA** accrual-rebate test cases (cdsmodel.com) | 10 | all exact to the cent |
 | **Markit** EUR reconciliation, negative rates (2021) | 1 | −16,070.73 vs −16,070.7 |
 | **QuantLib** `IsdaCdsEngine`, random term-structured curves, dates, coupons, recoveries | 300 | max upfront difference **1.1e-15** |
+| **Real CDX IG trades**, DTCC public tape, 7 Dec 2026 (section 15) | 200 | settlement cash within a median **0.88bp** of notional |
 
 The discount curve is my own bootstrap of the deposits and swaps, not one taken from QuantLib. So the Markit match tests the curve construction, the schedule rules (IMM dates, step-in, T+3 settlement, the extra accrual day on the last period) and the leg integrals together.
 
