@@ -8,9 +8,9 @@ value; the difference is the index basis.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
-from typing import Sequence
+from datetime import date
 
 import numpy as np
 from scipy.interpolate import CubicSpline

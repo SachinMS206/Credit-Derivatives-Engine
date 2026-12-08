@@ -20,9 +20,9 @@ capital-structure desk compares.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Sequence
 
 import numpy as np
 from scipy.optimize import fsolve
@@ -30,7 +30,6 @@ from scipy.stats import norm
 
 from . import dates as D
 from .curves import HazardCurve
-
 
 # ---------------------------------------------------------------- Merton ----
 

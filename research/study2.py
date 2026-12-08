@@ -14,10 +14,9 @@ import json
 import math
 from datetime import datetime, timezone
 
+import credit_timing as ct
 import numpy as np
 import pandas as pd
-
-import credit_timing as ct
 
 SEEN = {"HY": ("HYG", "IEI"), "IG": ("LQD", "IEF")}
 FRESH = {"ANGL": ("ANGL", "IEI"), "BKLN": ("BKLN", "SHY"), "EMB": ("EMB", "IEF")}

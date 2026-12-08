@@ -6,8 +6,7 @@ import pytest
 
 from creditengine import cds as C
 from creditengine.curves import DiscountCurve
-from creditengine.structural import (CreditGrades, hazard_curve_from_survival,
-                                     merton_equity, merton_fit, merton_survival)
+from creditengine.structural import CreditGrades, hazard_curve_from_survival, merton_equity, merton_fit, merton_survival
 
 
 def test_merton_fit_reprices_equity_and_vol():

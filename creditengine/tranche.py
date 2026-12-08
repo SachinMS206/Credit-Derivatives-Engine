@@ -17,13 +17,14 @@ index.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Sequence
 
 import numpy as np
 from scipy.optimize import brentq
-from scipy.stats import norm, t as student_t
+from scipy.stats import norm
+from scipy.stats import t as student_t
 
 from . import dates as D
 from .curves import DiscountCurve, HazardCurve
@@ -67,7 +68,7 @@ def default_count_distribution_t(pd: np.ndarray, rho: float, nu: float, n_quad: 
     give more weight to many-default scenarios, which is what produces the
     base-correlation skew when the prices are read through a Gaussian copula.
     """
-    from scipy.special import roots_genlaguerre, gammaln
+    from scipy.special import gammaln, roots_genlaguerre
     z, wz = np.polynomial.hermite_e.hermegauss(n_quad)
     wz = wz / wz.sum()
     a = nu / 2.0 - 1.0
@@ -91,7 +92,7 @@ def default_count_distribution_mixture(pd: np.ndarray, weights: Sequence[float],
     the loss distribution, which produces the upward-sloping base-correlation
     skew seen in index tranche markets.
     """
-    return sum(w * default_count_distribution(pd, r) for w, r in zip(weights, rhos))
+    return np.sum([w * default_count_distribution(pd, r) for w, r in zip(weights, rhos)], axis=0)
 
 
 def _recursion(p_cond: np.ndarray, w: np.ndarray) -> np.ndarray:
@@ -147,6 +148,8 @@ def tranche_value(pf: Portfolio, yc: DiscountCurve, attach: float, detach: float
     and the tranche notional starts reduced.
     """
     if dist is None:
+        if rho is None:
+            raise ValueError("give either rho or a default-count distribution")
         dist = default_count_distribution(pf.pd, rho)
     el, out = tranche_expected_loss(dist, attach, detach, pf.recovery, n_total, realised)
     width = detach - attach

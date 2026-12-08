@@ -1,11 +1,12 @@
-from reportlab.lib.pagesizes import A4
-from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, KeepTogether)
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib import colors
-from reportlab.lib.units import mm
-from reportlab.lib.enums import TA_LEFT
-
 import pathlib
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
 C = str(pathlib.Path(__file__).resolve().parents[1] / "charts") + "/"
 NAVY = colors.HexColor("#1f3b73"); GREY = colors.HexColor("#555555")
 base = ParagraphStyle("b", fontName="Helvetica", fontSize=10, leading=13.2, spaceAfter=4, alignment=TA_LEFT)

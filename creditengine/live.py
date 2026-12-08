@@ -60,12 +60,16 @@ def treasury_curve(asof: date, yields_pct: dict[str, float]) -> DiscountCurve:
     semi-annual par bonds. Treasuries rather than SOFR swaps, because there
     is no free swap-rate feed; the difference (swap spreads) is a few bp.
     """
-    deps, swaps = [], []
+    deps: list[Deposit] = []
+    swaps: list[Swap] = []
     for col, n, kind in UST_COLS:
         y = yields_pct.get(col)
         if y is None or math.isnan(y):
             continue
-        (deps if kind == "dep" else swaps).append(Deposit(n, y / 100) if kind == "dep" else Swap(n, y / 100))
+        if kind == "dep":
+            deps.append(Deposit(n, y / 100))
+        else:
+            swaps.append(Swap(n, y / 100))
     return bootstrap_discount_curve(CurveInstruments(asof, deps, swaps))
 
 
@@ -179,7 +183,9 @@ def build_live(now: datetime | None = None) -> dict:
         if v is not None:
             yld[col] = v
             curve_date = max(curve_date, d) if curve_date else d
-    asof = curve_date
+    if curve_date is None:
+        raise RuntimeError("no Treasury yields in the data")
+    asof: date = curve_date
     yc = treasury_curve(asof, yld)
     etf_path = DATA / "etf_daily.csv"
     ed, er = load_csv(etf_path) if etf_path.exists() else (None, None)

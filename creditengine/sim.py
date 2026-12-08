@@ -23,7 +23,6 @@ from .cds import CDS, value
 from .curves import DiscountCurve, HazardCurve
 from .tranche import Portfolio, default_count_distribution_mixture, tranche_value
 
-
 # --------------------------------------------------------------------------
 # 1. Curve trade Monte Carlo
 # --------------------------------------------------------------------------
