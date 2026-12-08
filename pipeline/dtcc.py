@@ -525,8 +525,48 @@ def sample(kind: str, d: date, n: int = 400) -> None:
     print(kind, "not available")
 
 
+def probe_slices(d: date) -> dict:
+    """Find where DTCC publishes the intraday CREDITS slice reports (undocumented).
+
+    Tries the dashboard's listing API and numbered slice files under the patterns
+    the cumulative reports use; records what answers, and saves the CDX rows of
+    the first slice found as a fixture.
+    """
+    import urllib.request
+    tag = d.strftime("%Y_%m_%d")
+    tries = [
+        "https://pddata.dtcc.com/ppd/api/slice/CFTC/CREDITS",
+        "https://pddata.dtcc.com/ppd/api/slice/cftc/CREDITS",
+        "https://pddata.dtcc.com/ppd/api/report/slice/cftc/CREDITS",
+    ] + [u.format(tag=tag, n=n) for n in (1, 2, 50) for u in (
+        "https://pddata.dtcc.com/ppd/api/report/slice/cftc/CFTC_SLICE_CREDITS_{tag}_{n}.zip",
+        "https://kgc0418-tdw-data-0.s3.amazonaws.com/cftc/slice/CFTC_SLICE_CREDITS_{tag}_{n}.zip",
+        "https://kgc0418-tdw-data-0.s3.amazonaws.com/cftc/intraday/CFTC_SLICE_CREDITS_{tag}_{n}.zip")]
+    out = {}
+    for u in tries:
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (research)"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                b = r.read()
+            out[u] = {"ok": True, "bytes": len(b), "zip": b[:2] == b"PK", "head": b[:300].decode("latin1") if b[:2] != b"PK" else None}
+            if b[:2] == b"PK" and "sample" not in out:
+                df = read_report(b)
+                x = df[df["UPI Underlier Name"].astype(str).isin(INDICES)]
+                f = ROOT / "tests" / "fixtures" / f"dtcc_slice_credits_sample_{tag}.csv"
+                x.head(200).to_csv(f, index=False)
+                out["sample"] = {"url": u, "rows": int(len(df)), "cdx_rows": int(len(x)),
+                                 "exec_min": str(df["Execution Timestamp"].min()), "exec_max": str(df["Execution Timestamp"].max())}
+        except Exception as e:  # noqa: BLE001
+            out[u] = {"ok": False, "error": str(e)[:160]}
+    (ROOT / "tests" / "fixtures" / f"dtcc_slice_probe_{tag}.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
 def main(argv: list[str]) -> None:
     cmd = argv[0] if argv else "fetch"
+    if cmd == "probe-slices":
+        print(json.dumps(probe_slices(date.fromisoformat(argv[1])), indent=1))
+        return
     if cmd == "sample":
         sample(argv[1], date.fromisoformat(argv[2]))
         return

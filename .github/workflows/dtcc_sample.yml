@@ -16,8 +16,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e .
-      - run: python pipeline/dtcc.py sample RATES ${{ inputs.date }}
-      - run: python pipeline/dtcc.py sample SEC_CREDITS ${{ inputs.date }}
+      - run: python pipeline/dtcc.py probe-slices ${{ inputs.date }}
       - name: Commit samples
         run: |
           git config user.name "github-actions[bot]"
