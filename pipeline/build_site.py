@@ -169,6 +169,37 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                     f"<td>${t['net_carry_usd_per_year']:,}</td><td><b>${t['pnl_usd']:,}</b> ({t['last_mark']})</td></tr></table>"
                     "<img src='trade1.png' alt='Trade 1 residual and P&L'>")
         trade_html = "<h2>Trade 1: CDX HY vs IG compression (live paper trade)</h2>" + intro + body
+    cdx_html = ""
+    cdxp = ROOT / "data" / "cdx_daily.csv"
+    if cdxp.exists():
+        import pandas as _pd
+        cd = _pd.read_csv(cdxp)
+        last_d = cd["date"].max()
+        t = cd[cd["date"] == last_d].set_index("index")
+        rows_ = ""
+        for nm, lab in (("CDX.NA.IG", "CDX IG 5y"), ("CDX.NA.HY", "CDX HY 5y")):
+            if nm not in t.index:
+                continue
+            r_ = t.loc[nm]
+            lvl = f"{r_['spread_bp']:.2f}bp" if nm.endswith("IG") else f"{r_['price']:.3f} ({r_['spread_bp']:.1f}bp)"
+            rng = (f"{r_['low']:.2f}-{r_['high']:.2f}bp" if nm.endswith("IG") else f"{r_['low']:.2f}-{r_['high']:.2f}")
+            if nm.endswith("HY"):
+                chk = "price-quoted: cash = price + accrued, ties exactly"
+            else:
+                chk = (f"{r_['cash_check_median_bp']:.2f}bp ({int(r_['cash_check_trades'])} trades)"
+                       if _pd.notna(r_.get("cash_check_median_bp")) else "n/a")
+            rows_ += (f"<tr><td>{lab}</td><td>{r_['maturity']}</td><td>{lvl}</td><td>{rng}</td><td>{int(r_['trades'])}</td>"
+                      f"<td>${r_['notional_mm'] / 1e3:,.1f}bn</td><td>{chk}</td></tr>")
+        hist = cd.pivot(index="date", columns="index", values="spread_bp").dropna()
+        cdx_html = (f"<h2>Real CDX trades (DTCC public tape, {last_d})</h2><p>Every on-the-run CDX trade reported to the DTCC swap "
+                    "data repository that day, notional-weighted. HY trades in price and is converted to a quoted spread through the "
+                    "ISDA engine. The last column is the engine checked against the market: the median gap between the settlement "
+                    "cash the engine computes from each trade's level and the cash actually reported (bp of notional; the engine "
+                    "discounts on Treasuries, the market on SOFR swaps).</p>"
+                    "<table><tr><th>Contract</th><th>Maturity</th><th>Avg level</th><th>Range</th><th>Trades</th><th>Notional</th>"
+                    f"<th>Engine vs reported cash</th></tr>{rows_}</table>"
+                    f"<p class=m>{len(hist)} day(s) of history so far; the series builds daily. ICE OAS on the same day is a cash-bond "
+                    "spread, so it sits at a different level (the index-cash basis).</p>")
     ec_html = ""
     ecp = ROOT / "research" / "results_equity_credit.json"
     if ecp.exists():
@@ -226,12 +257,13 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 <table><tr><th>Index</th><th>Last close</th><th>Move today (bp)</th><th>Nowcast</th><th>β credit / β rates (bp per 1%)</th><th>Out-of-sample R²</th></tr>{nowcast('IG')}{nowcast('HY')}</table>
 
 <h2>Live pricing through the ISDA engine</h2>
-<p class=note>OAS is a cash-bond spread, not a CDS quote, and there is no free CDX feed. So these are hypothetical 5y index contracts quoted at the live spread, at standard coupons (IG 100bp, R=40%; HY 500bp, R=30%), discounted on the bootstrapped Treasury curve. The pricing is the same ISDA code that reconciles to Markit to $0.0004 on $10m.</p>
+<p class=note>OAS is a cash-bond spread, not a CDS quote (real CDX trades are in the next section). These are hypothetical 5y index contracts quoted at the live spread, at standard coupons (IG 100bp, R=40%; HY 500bp, R=30%), discounted on the bootstrapped Treasury curve. The pricing is the same ISDA code that reconciles to Markit to $0.0004 on $10m.</p>
 <table><tr><th>Contract</th><th>Spread (bp)</th><th>Coupon</th><th>Upfront</th><th>Price</th><th>Risky dur.</th><th>CS01 / $10m</th><th>JTD / $10m</th><th>5y default prob.</th></tr>{contract_rows('IG')}{contract_rows('HY')}</table>
 <p class=m>Index options (Pedersen model, expiry {live['IG']['contract']['options']['expiry']}, vol = 3m realised spread vol: IG {live['IG']['realised_vol_3m'] * 100:.0f}%, HY {live['HY']['realised_vol_3m'] * 100:.0f}%), premium in bp upfront:</p>
 <table><tr><th>Contract</th><th>Strike (bp)</th><th>Payer</th><th>Receiver</th></tr>{option_rows('IG')}{option_rows('HY')}</table>
 <div class=row><img src="spreads.png" alt="IG and HY spread history"><img src="curve.png" alt="Treasury curve"></div>
 
+{cdx_html}
 {trade_html}
 {ec_html}
 <h2>Systematic credit timing: live forward test</h2>

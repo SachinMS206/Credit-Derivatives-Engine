@@ -38,6 +38,8 @@ jobs:
         env:
           TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}
         run: python pipeline/fetch.py daily
+      - name: Real CDX trades from the DTCC public tape
+        run: python pipeline/dtcc.py fetch || echo "DTCC fetch failed; keeping previous data"
       - name: Pre-registered study (first run, or on request)
         if: ${{ hashFiles('data/etf_daily.csv') != '' && (inputs.study || hashFiles('research/results.json') == '') }}
         run: python research/credit_timing.py
@@ -52,6 +54,8 @@ jobs:
         run: python research/credit_timing.py --live
       - name: Mark pre-registered Trade 1 (CDX HY vs IG)
         run: python research/trade_tracker.py
+      - name: Trade 1 shadow marks on real CDX
+        run: python research/trade1_cdx_shadow.py || true
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
