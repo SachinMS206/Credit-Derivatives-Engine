@@ -7,6 +7,8 @@ hands, and index options with strikes and premiums.
 
     python pipeline/dtcc.py fetch [YYYY-MM-DD ...]   download, parse, append to data/cdx_daily.csv
     python pipeline/dtcc.py parse FILE.zip|FILE.csv   parse a downloaded report (e.g. from the DTCC site)
+    python pipeline/dtcc.py intraday [YYYY-MM-DD]     today's CDX levels so far from the ~20-second slice
+                                                      reports -> data/cdx_intraday.json
 
 Per day and index it records the notional-weighted average level of new
 trades in the most-traded 5y maturity (the on-the-run series), HY prices
@@ -26,9 +28,10 @@ from __future__ import annotations
 import io
 import json
 import pathlib
+import shutil
 import sys
 import zipfile
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
@@ -525,47 +528,136 @@ def sample(kind: str, d: date, n: int = 400) -> None:
     print(kind, "not available")
 
 
-def probe_slices(d: date) -> dict:
-    """Find where DTCC publishes the intraday CREDITS slice reports (undocumented).
+# ------------------------------------------------ intraday (slice reports) ----
 
-    Tries the dashboard's listing API and numbered slice files under the patterns
-    the cumulative reports use; records what answers, and saves the CDX rows of
-    the first slice found as a fixture.
+SLICE_LIST = "https://kgc0418-tdw-data-0.s3.amazonaws.com/dashboard/Slice.json"
+INTRADAY_OUT = ROOT / "data" / "cdx_intraday.json"
+SLICE_CACHE = ROOT / "data" / "slice_cache"
+
+
+def slice_files(d: date, listing: dict, key: str = "CFTC_CR") -> list[dict]:
+    """Slice reports for one day from DTCC's dashboard listing (``Slice.json``).
+
+    DTCC publishes each asset class as a run of small zip files every ~20 seconds
+    (``CFTC_SLICE_CREDITS_YYYY_MM_DD_n.zip``); the listing covers the last two days.
     """
-    import urllib.request
     tag = d.strftime("%Y_%m_%d")
-    tries = [
-        "https://pddata.dtcc.com/ppd/api/slice/CFTC/CREDITS",
-        "https://pddata.dtcc.com/ppd/api/slice/cftc/CREDITS",
-        "https://pddata.dtcc.com/ppd/api/report/slice/cftc/CREDITS",
-    ] + [u.format(tag=tag, n=n) for n in (1, 2, 50) for u in (
-        "https://pddata.dtcc.com/ppd/api/report/slice/cftc/CFTC_SLICE_CREDITS_{tag}_{n}.zip",
-        "https://kgc0418-tdw-data-0.s3.amazonaws.com/cftc/slice/CFTC_SLICE_CREDITS_{tag}_{n}.zip",
-        "https://kgc0418-tdw-data-0.s3.amazonaws.com/cftc/intraday/CFTC_SLICE_CREDITS_{tag}_{n}.zip")]
-    out = {}
-    for u in tries:
+    out = [e for e in listing.get(key, []) if f"_{tag}_" in e.get("fileName", "")]
+    return sorted(out, key=lambda e: int(e["fileName"].rsplit("_", 1)[1].split(".")[0]))
+
+
+def _get(url: str, timeout: int = 60) -> bytes:
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (research; github.com/SachinMS206)"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def fetch_slices(d: date, listing: dict | None = None, cache: pathlib.Path = SLICE_CACHE,
+                 workers: int = 16) -> pd.DataFrame:
+    """Download (or reuse cached) slice files for ``d`` and return the rows that
+    matter for CDX: index trades plus every error/correction row (``clean`` needs
+    those to drop busted trades)."""
+    from concurrent.futures import ThreadPoolExecutor
+    listing = listing if listing is not None else json.loads(_get(SLICE_LIST))
+    files = slice_files(d, listing)
+    day = cache / d.isoformat()
+    day.mkdir(parents=True, exist_ok=True)
+    for old in cache.iterdir():   # keep the cache small: the listing only spans two days anyway
+        if old.is_dir() and old.name < (d - timedelta(days=3)).isoformat():
+            shutil.rmtree(old, ignore_errors=True)
+
+    def one(e: dict) -> pd.DataFrame | None:
+        f = day / (e["fileName"].removesuffix(".zip") + ".csv")
+        if f.exists():
+            return pd.read_csv(f, low_memory=False) if f.stat().st_size else None
         try:
-            req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (research)"})
-            with urllib.request.urlopen(req, timeout=60) as r:
-                b = r.read()
-            out[u] = {"ok": True, "bytes": len(b), "zip": b[:2] == b"PK", "head": b[:300].decode("latin1") if b[:2] != b"PK" else None}
-            if b[:2] == b"PK" and "sample" not in out:
-                df = read_report(b)
-                x = df[df["UPI Underlier Name"].astype(str).isin(INDICES)]
-                f = ROOT / "tests" / "fixtures" / f"dtcc_slice_credits_sample_{tag}.csv"
-                x.head(200).to_csv(f, index=False)
-                out["sample"] = {"url": u, "rows": int(len(df)), "cdx_rows": int(len(x)),
-                                 "exec_min": str(df["Execution Timestamp"].min()), "exec_max": str(df["Execution Timestamp"].max())}
+            df = read_report(_get(e["fullFilePath"]))
+        except Exception as ex:  # noqa: BLE001  (a missing slice must not stop the rest)
+            print("  slice", e["fileName"], ex)
+            return None
+        keep = df["UPI Underlier Name"].astype(str).isin(list(INDICES)) | df["Action type"].isin(["EROR", "CORR"])
+        df = df[keep]
+        if df.empty:
+            f.write_text("")
+            return None
+        df.to_csv(f, index=False)
+        return df
+
+    with ThreadPoolExecutor(workers) as ex:
+        parts = [x for x in ex.map(one, files) if x is not None]
+    print(f"{d}: {len(files)} slices, {sum(len(x) for x in parts)} CDX/correction rows")
+    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+
+
+def intraday_levels(raw: pd.DataFrame, d: date, prev: dict | None = None, bin_min: int = 15) -> dict:
+    """Live CDX IG/HY 5y levels from the day's slices so far: last print, open,
+    range, notional-weighted level per ``bin_min`` minutes, and change on the
+    previous day's DTCC average (``prev``: index -> {"spread_bp", "price"})."""
+    out: dict = {"date": d.isoformat(), "indices": {}}
+    if raw.empty:
+        return out
+    c = clean(raw)
+    if _YC[0] is None:
+        try:
+            _YC[0] = curve_for(d)
+        except Exception:  # noqa: BLE001
+            pass
+    for name in INDICES:
+        try:
+            x = index_trades(c, name)
         except Exception as e:  # noqa: BLE001
-            out[u] = {"ok": False, "error": str(e)[:160]}
-    (ROOT / "tests" / "fixtures" / f"dtcc_slice_probe_{tag}.json").write_text(json.dumps(out, indent=1))
+            print("  intraday", name, e)
+            continue
+        if x.empty:
+            continue
+        col = "spread_bp" if name == "CDX.NA.IG" else "price"
+        x = x.sort_values("ts")
+        w = x["notional"].clip(upper=x["notional"].quantile(0.95))
+        b = x.set_index("ts").assign(w=w.values, wl=(w * x[col]).values)[["w", "wl"]].resample(f"{bin_min}min").sum()
+        b = b[b["w"] > 0]
+        series = [[t.strftime("%Y-%m-%dT%H:%M:%SZ"), round(float(r.wl / r.w), 4), round(float(r.w) / 1e6, 1)]
+                  for t, r in b.iterrows()]
+        last = x.iloc[-1]
+        rec = {"maturity": str(x["Expiration Date"].iloc[0]), "unit": "bp" if col == "spread_bp" else "price",
+               "last": round(float(last[col]), 4), "last_ts": last["ts"].strftime("%Y-%m-%dT%H:%M:%SZ"),
+               "open": round(float(x[col].iloc[0]), 4), "low": round(float(x[col].min()), 4),
+               "high": round(float(x[col].max()), 4), "vwap": round(float((w * x[col]).sum() / w.sum()), 4),
+               "trades": int(len(x)), "notional_mm": round(float(x["notional"].sum()) / 1e6, 1), "series": series}
+        p = (prev or {}).get(name, {}).get(col)
+        if p is not None and pd.notna(p):
+            rec["prev"] = round(float(p), 4)
+            rec["change"] = round(rec["last"] - float(p), 4)
+        out["indices"][name] = rec
     return out
+
+
+def prev_close(d: date) -> dict:
+    if not OUT.exists():
+        return {}
+    cd = pd.read_csv(OUT)
+    cd = cd[cd["date"] < d.isoformat()]
+    if cd.empty:
+        return {}
+    last = cd[cd["date"] == cd["date"].max()]
+    return {r["index"]: {"spread_bp": r["spread_bp"], "price": r.get("price"), "date": r["date"]} for _, r in last.iterrows()}
+
+
+def intraday(d: date | None = None) -> dict:
+    d = d or datetime.now(timezone.utc).date()
+    raw = fetch_slices(d)
+    res = intraday_levels(raw, d, prev_close(d))
+    res["asof"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    res["source"] = "DTCC SDR intraday slice reports (CFTC CREDITS)"
+    INTRADAY_OUT.write_text(json.dumps(res, indent=1))
+    return res
 
 
 def main(argv: list[str]) -> None:
     cmd = argv[0] if argv else "fetch"
-    if cmd == "probe-slices":
-        print(json.dumps(probe_slices(date.fromisoformat(argv[1])), indent=1))
+    if cmd == "intraday":
+        r = intraday(date.fromisoformat(argv[1]) if len(argv) > 1 else None)
+        print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "series"} for k, v in r["indices"].items()}, indent=1))
         return
     if cmd == "sample":
         sample(argv[1], date.fromisoformat(argv[2]))

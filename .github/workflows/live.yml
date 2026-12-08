@@ -25,6 +25,14 @@ jobs:
         env:
           TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}
         run: python pipeline/fetch.py live
+      - uses: actions/cache@v4
+        with:
+          path: data/slice_cache
+          key: dtcc-slices-${{ github.run_id }}
+          restore-keys: dtcc-slices-
+      - name: Intraday CDX from DTCC slice reports
+        continue-on-error: true
+        run: python pipeline/dtcc.py intraday
       - run: python pipeline/build_site.py
       - uses: actions/upload-pages-artifact@v3
         with:
