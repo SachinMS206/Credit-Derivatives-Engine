@@ -39,7 +39,7 @@ creditengine/
   sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
   market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
 scripts/run_all.py   reproduces every number and chart below (~6 min)
-tests/               169 tests
+tests/               177 tests
 pipeline/            data fetch (FRED, Tiingo) and dashboard build, run by GitHub Actions
 research/            pre-registration, credit-timing study, hash-chained forward log
 ```
@@ -321,9 +321,36 @@ Every US swap trade is reported to a swap data repository and published, anonymi
 
 The latest ICE OAS (4 Dec) was 94bp (IG) and 355bp (HY): cash-bond spreads, at a different level from the index. **Trade 1's frozen rules still run on the registered OAS proxies**; [`research/trade1_cdx_shadow.py`](research/trade1_cdx_shadow.py) adds a second set of marks for the same positions at real traded CDX levels, so the cost of the proxy is visible.
 
+## 16. How CDX actually trades: a year of the public tape
+
+[`research/cdx_microstructure.py`](research/cdx_microstructure.py) runs on every CDX IG and HY index trade reported between 9 December 2025 and 7 December 2026 (196,000 trades, 250 report days, stored per trade in [`data/cdx_trades/`](data/cdx_trades)).
+
+| On-the-run 5y | Median trades/day | Median notional/day | Trade size p10 / median / p90 | Block trades |
+|---|---|---|---|---|
+| CDX IG | 321 | $28.5bn | $10m / $50m / $250m | 17% |
+| CDX HY | 327 | $6.9bn | $3m / $15m / $50m | 17% |
+
+* **When it trades.** 53% of same-day notional trades between 8am and noon New York time, with a second peak into the 3pm close.
+* **The roll.** Each March and September a new series becomes on-the-run. Across the four 2026 rolls, the new series took over 80% of volume within three to five trading days. The new IG series traded **4.4bp (March) and 6.8bp (September)** wider than the old one, the price of six more months of maturity on an upward-sloping credit curve; the new HY series traded 0.42 and 0.02 points lower.
+* **Data caveats.** Days are DTCC report days (late reports are counted on their report day and excluded from the timing statistics), notionals above the dissemination cap are counted at the cap, and roll dates are the first day the new series is the most traded.
+
+![CDX microstructure](charts/12_cdx_microstructure.png)
+
+## 17. Implied volatility from real CDX option trades
+
+The tape reports each index option's strike, expiry and premium, but not reliably whether it is a payer or a receiver. [`pipeline/dtcc.py`](pipeline/dtcc.py) prices each one with the Pedersen model ([`index.pedersen_pricer`](creditengine/index.py), refactored so an implied-vol solve costs milliseconds), solves for both types, and keeps a trade only if exactly one type can produce its premium at a volatility between 5% and 300%. A test checks that model-generated payer and receiver premiums are mapped back to the right type and vol.
+
+Over the year, 3,493 option trades have a well-defined implied vol:
+
+* **At-the-money vol** (strikes within 5% of the index, expiry under 4 months): median **35% for IG** (middle 80% of days: 28-46%) and **30% for HY** (23-45%), with both spiking near 50% in the March-April 2026 risk-off.
+* **Skew.** Vol rises steeply with strike: out-of-the-money payers (protection against widening) trade at 60-80% vol 30-40% above the forward, the shape credit option desks quote.
+* **Flow.** 79% of IG and 82% of HY identifiable trades are payers: the market mostly buys protection through options.
+
+![CDX implied vols](charts/13_cdx_vols.png)
+
 ## Data
 
-Sections 6–11 and 15 use real data: FRED, Tiingo, the Gilchrist-Zakrajsek spread (Federal Reserve) and the DTCC public swap tape. There is no free source of single-name CDS curves or CDX constituents (the DTCC tape has index trades, not constituent curves), so sections 2–5 run on a **seeded synthetic market**, labelled as such:
+Sections 6–11 and 15–17 use real data: FRED, Tiingo, the Gilchrist-Zakrajsek spread (Federal Reserve) and the DTCC public swap tape. There is no free source of single-name CDS curves or CDX constituents (the DTCC tape has index trades, not constituent curves), so sections 2–5 run on a **seeded synthetic market**, labelled as such:
 - 125 names with log-normally dispersed spreads around a CDX-IG-like level;
 - IG-shaped curves;
 - a USD swap curve;
@@ -335,7 +362,7 @@ Every function takes real quotes in the same format. The ISDA validation above u
 
 ```bash
 pip install -e ".[test]"
-pytest -q                      # 169 tests, ~1 min
+pytest -q                      # 177 tests, ~1 min
 python scripts/run_all.py      # every number and chart above, ~6 min
 ```
 
