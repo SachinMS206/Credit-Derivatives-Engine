@@ -373,8 +373,44 @@ def fetch(d: date) -> bytes | None:
     return None
 
 
+def sample(kind: str, d: date, n: int = 400) -> None:
+    """Save a small filtered sample of another DTCC report (RATES, or the SEC credit
+    report) under tests/fixtures/, to develop and test parsers against real rows."""
+    import urllib.request
+    tag = d.strftime("%Y_%m_%d")
+    urls = {"RATES": ["https://pddata.dtcc.com/ppd/api/report/cumulative/cftc/CFTC_CUMULATIVE_RATES_{d}.zip",
+                      "https://kgc0418-tdw-data-0.s3.amazonaws.com/cftc/eod/CFTC_CUMULATIVE_RATES_{d}.zip"],
+            "SEC_CREDITS": ["https://pddata.dtcc.com/ppd/api/report/cumulative/sec/SEC_CUMULATIVE_CREDITS_{d}.zip",
+                            "https://kgc0418-tdw-data-0.s3.amazonaws.com/sec/eod/SEC_CUMULATIVE_CREDITS_{d}.zip"]}[kind]
+    for u in urls:
+        try:
+            req = urllib.request.Request(u.format(d=tag), headers={"User-Agent": "Mozilla/5.0 (research)"})
+            with urllib.request.urlopen(req, timeout=120) as r:
+                b = r.read()
+            if b[:2] != b"PK":
+                continue
+            df = read_report(b)
+            print(kind, u.format(d=tag), df.shape)
+            if kind == "RATES":
+                txt = df.astype(str).apply(lambda c: c.str.contains("SOFR", case=False)).any(axis=1)
+                df = df[txt & (df.get("Notional currency-Leg 1", pd.Series("USD", index=df.index)) == "USD")]
+            out = ROOT / "tests" / "fixtures" / f"dtcc_{kind.lower()}_sample_{tag}.csv"
+            df.head(n).to_csv(out, index=False)
+            cols = {c: df[c].astype(str).value_counts().head(8).to_dict() for c in df.columns
+                    if any(k in c for k in ("UPI", "Underl", "Product", "Expiration", "Effective", "notation"))}
+            (out.with_suffix(".profile.json")).write_text(json.dumps({"rows_total": int(len(df)), "columns": list(df.columns),
+                                                                      "top_values": cols}, indent=1, default=str))
+            return
+        except Exception as e:  # noqa: BLE001
+            print("  ", u.format(d=tag), e)
+    print(kind, "not available")
+
+
 def main(argv: list[str]) -> None:
     cmd = argv[0] if argv else "fetch"
+    if cmd == "sample":
+        sample(argv[1], date.fromisoformat(argv[2]))
+        return
     if cmd == "parse":
         p = pathlib.Path(argv[1])
         stem = p.stem.split("CREDITS_")[-1][:10]
