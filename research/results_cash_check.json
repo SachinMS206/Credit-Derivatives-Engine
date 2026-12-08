@@ -1,0 +1,23 @@
+{
+ "days": 237,
+ "median_gap_bp": {
+  "weekends": 0.1143,
+  "usny": 0.1143
+ },
+ "share_days_under_0_1bp": {
+  "weekends": 0.447,
+  "usny": 0.439
+ },
+ "days_within_5_days_of_a_holiday": 52,
+ "median_gap_near_holidays_bp": {
+  "weekends": 0.1045,
+  "usny": 0.1171
+ },
+ "worst_days_usny": {
+  "2026-06-15": 0.4775,
+  "2026-10-22": 0.5111,
+  "2026-09-23": 0.5327,
+  "2026-01-21": 1.1439,
+  "2025-12-31": 1.7007
+ }
+}
