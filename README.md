@@ -1,6 +1,7 @@
 # Credit Derivatives Engine
 
 [![tests](https://github.com/SachinMS206/Credit-Derivatives-Engine/actions/workflows/tests.yml/badge.svg)](https://github.com/SachinMS206/Credit-Derivatives-Engine/actions/workflows/tests.yml)
+[![Research note](https://img.shields.io/badge/research%20note-PDF-d9822b)](docs/research_note.pdf)
 [![API docs](https://img.shields.io/badge/docs-API-1f63b8)](https://sachinms206.github.io/Credit-Derivatives-Engine/api/creditengine.html)
 
 A credit derivatives pricing and risk library written from scratch in Python. It covers:
