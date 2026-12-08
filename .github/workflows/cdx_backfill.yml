@@ -9,6 +9,10 @@ on:
         description: "Re-process days already stored (adds per-trade records and option vols)"
         type: boolean
         default: true
+      only_sec:
+        description: "Only the SEC single-name credit report"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -25,11 +29,11 @@ jobs:
           python-version: "3.12"
       - run: pip install -e .
       - name: Fetch and parse the DTCC public tape
-        run: python pipeline/dtcc.py fetch backfill ${{ inputs.days }} ${{ inputs.refresh && '--refresh' || '' }}
+        run: python pipeline/dtcc.py fetch backfill ${{ inputs.days }} ${{ inputs.refresh && '--refresh' || '' }} ${{ inputs.only_sec && '--only-sec' || '' }}
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data
+          git add data research charts
           git diff --cached --quiet || git commit -m "data: CDX tape backfill ($(date -u +%F))"
           git pull --rebase && git push
