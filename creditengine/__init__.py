@@ -11,4 +11,4 @@ Modules:
 * ``aad``: adjoint (JAX) PV gradients and bucketed CS01 through the bootstrap (needs ``jax``)
 * ``sim``, ``market``, ``live``: trading simulations, synthetic market, live data layer
 """
-__version__ = "0.2.0"
+__version__ = "0.3.0"

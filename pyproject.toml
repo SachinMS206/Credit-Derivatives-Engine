@@ -1,6 +1,6 @@
 [project]
 name = "creditengine"
-version = "0.2.0"
+version = "0.3.0"
 description = "ISDA-standard CDS pricing, CDS indices and options, synthetic CDO tranches, structural models, CVA and AAD risk"
 readme = "README.md"
 license = { text = "MIT" }
