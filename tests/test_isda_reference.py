@@ -113,3 +113,17 @@ def test_bucketed_cs01_sums_to_parallel_and_hedges():
     # hedged book has (near) zero risk in every bucket
     resid = np.array(bk) + sum(n * np.array(bucketed_cs01(CDS(td, m, s), yc, mats, sp)) for n, m, s in zip(h, mats, sp))
     assert np.abs(resid).max() < 1e-12
+
+
+def test_usny_calendar_and_default_unchanged():
+    from datetime import date as _d
+
+    from creditengine import dates as D
+    assert D.is_business_day(_d(2026, 11, 26))                    # default: ISDA weekends-only
+    with D.calendar_context("usny"):
+        assert not D.is_business_day(_d(2026, 11, 26))            # Thanksgiving
+        assert not D.is_business_day(_d(2026, 1, 19))             # MLK day
+        assert D.is_business_day(_d(2026, 7, 3))                  # Saturday 4 July: Fedwire open on the Friday
+        assert not D.is_business_day(_d(2027, 7, 5))              # Sunday 4 July observed Monday
+        assert D.add_business_days(_d(2026, 11, 25), 1) == _d(2026, 11, 27)
+    assert D.is_business_day(_d(2026, 11, 26))

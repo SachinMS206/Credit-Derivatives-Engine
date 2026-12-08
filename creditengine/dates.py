@@ -1,22 +1,88 @@
 """Date utilities for credit derivatives.
 
 Implements the pieces of the ISDA / Markit conventions the pricer needs:
-a weekends-only business-day calendar, Following and Modified Following
-adjustment, month arithmetic, and the standard CDS coupon schedule
-(quarterly 20 Mar / Jun / Sep / Dec, "CDS2015" rule).
+business-day calendars, Following and Modified Following adjustment, month
+arithmetic, and the standard CDS coupon schedule (quarterly 20 Mar / Jun /
+Sep / Dec, "CDS2015" rule).
+
+Two calendars: "weekends" (the ISDA Standard Model's own, and the default, so
+the Markit reference values reproduce) and "usny" (New York banking days:
+weekends plus US federal holidays with weekend observance), which real USD
+trades settle on. Switch with ``use_calendar("usny")`` or, temporarily,
+``with calendar_context("usny"): ...``.
 """
 from __future__ import annotations
 
 import calendar
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import cache
 
 IMM_MONTHS = (3, 6, 9, 12)
+_CAL = "weekends"
+
+
+def _nth_weekday(y: int, m: int, weekday: int, n: int) -> date:
+    """n-th given weekday (Mon=0) of a month; n=-1 for the last."""
+    if n > 0:
+        d = date(y, m, 1)
+        d += timedelta(days=(weekday - d.weekday()) % 7)
+        return d + timedelta(weeks=n - 1)
+    d = date(y, m, calendar.monthrange(y, m)[1])
+    return d - timedelta(days=(d.weekday() - weekday) % 7)
+
+
+def _observed(d: date) -> date:
+    """Federal Reserve rule: a Sunday holiday is observed on Monday; a Saturday
+    holiday is not moved (Fedwire stays open the Friday before)."""
+    return d + timedelta(days=1) if d.weekday() == 6 else d
+
+
+@cache
+def us_federal_holidays(y: int) -> frozenset[date]:
+    """New York banking (Federal Reserve / Fedwire) holidays on weekdays."""
+    h = {
+        _observed(date(y, 1, 1)),                 # New Year's Day
+        _nth_weekday(y, 1, 0, 3),                 # Martin Luther King Jr. Day
+        _nth_weekday(y, 2, 0, 3),                 # Washington's Birthday
+        _nth_weekday(y, 5, 0, -1),                # Memorial Day
+        _nth_weekday(y, 9, 0, 1),                 # Labor Day
+        _nth_weekday(y, 10, 0, 2),                # Columbus Day
+        _observed(date(y, 11, 11)),               # Veterans Day
+        _nth_weekday(y, 11, 3, 4),                # Thanksgiving
+        _observed(date(y, 12, 25)),               # Christmas
+        _observed(date(y, 7, 4)),                 # Independence Day
+    }
+    if y >= 2022:
+        h.add(_observed(date(y, 6, 19)))          # Juneteenth
+    return frozenset(d for d in h if d.weekday() < 5)
+
+
+def use_calendar(name: str) -> None:
+    """Set the business-day calendar: "weekends" (ISDA standard model) or "usny"."""
+    global _CAL
+    if name not in ("weekends", "usny"):
+        raise ValueError("calendar must be 'weekends' or 'usny'")
+    _CAL = name
+
+
+@contextmanager
+def calendar_context(name: str) -> Iterator[None]:
+    old = _CAL
+    use_calendar(name)
+    try:
+        yield
+    finally:
+        use_calendar(old)
 
 
 def is_business_day(d: date) -> bool:
-    """Weekends-only calendar, as used by the ISDA standard model."""
-    return d.weekday() < 5
+    """Weekends-only by default (the ISDA standard model); New York holidays too under "usny"."""
+    if d.weekday() >= 5:
+        return False
+    return _CAL == "weekends" or d not in us_federal_holidays(d.year)
 
 
 def following(d: date) -> date:
