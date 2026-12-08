@@ -40,6 +40,8 @@ jobs:
         run: python pipeline/fetch.py daily
       - name: Real CDX trades from the DTCC public tape
         run: python pipeline/dtcc.py fetch || echo "DTCC fetch failed; keeping previous data"
+      - name: CDX microstructure, roll and option-vol summary
+        run: python research/cdx_microstructure.py || true
       - name: Pre-registered study (first run, or on request)
         if: ${{ hashFiles('data/etf_daily.csv') != '' && (inputs.study || hashFiles('research/results.json') == '') }}
         run: python research/credit_timing.py
