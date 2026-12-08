@@ -16,7 +16,34 @@
     "hy_side": "sell protection",
     "ig_side": "buy protection, CS01 = beta x HY CS01"
   },
-  "latest_date": "2026-12-04",
-  "latest_X_bp": 10.02,
-  "status": "AWAITING_ENTRY"
+  "latest_date": "2026-12-07",
+  "latest_X_bp": 10.68,
+  "status": "OPEN",
+  "exit_reason": null,
+  "entry_date": "2026-12-07",
+  "maturity": "2031-12-20",
+  "entry_X_bp": 10.68,
+  "target_X_bp": -13.6,
+  "stop_X_bp": 25.18,
+  "entry_ig_bp": 96.0,
+  "entry_hy_bp": 363.0,
+  "hy_notional": 10000000,
+  "ig_notional": 34737052,
+  "hy_cs01_usd": 4118,
+  "ig_cs01_usd": 15113,
+  "net_carry_usd_per_year": 152629,
+  "pnl_usd": 0,
+  "last_mark": "2026-12-07",
+  "days_held": 0,
+  "series": [
+    {
+      "date": "2026-12-07",
+      "ig_bp": 96.0,
+      "hy_bp": 363.0,
+      "X_bp": 10.68,
+      "pnl_hy": 0,
+      "pnl_ig": 0,
+      "pnl": 0
+    }
+  ]
 }
