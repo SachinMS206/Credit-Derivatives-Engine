@@ -45,11 +45,11 @@ def test_cash_sign_resolved_against_quoted_anchor():
     mat = date(2031, 12, 20)
     rows = []
     for ent, s in (("TIGHT", 60.0), ("WIDE", 280.0)):
-        rows.append({"date": TD.isoformat(), "entity": ent, "name_raw": ent, "sector": "corporate",
+        rows.append({"date": TD.isoformat(), "ts": "2026-12-07T15:00:00Z", "entity": ent, "name_raw": ent, "sector": "corporate",
                      "maturity": mat.isoformat(), "coupon_bp": 100, "spread_bp": s, "cash_frac": None, "years": 5.04})
-        rows.append({"date": TD.isoformat(), "entity": ent, "name_raw": ent, "sector": "corporate",
+        rows.append({"date": TD.isoformat(), "ts": "2026-12-07T15:00:00Z", "entity": ent, "name_raw": ent, "sector": "corporate",
                      "maturity": mat.isoformat(), "coupon_bp": 100, "spread_bp": None,
                      "cash_frac": _cash_for(s * 1.03, 100, mat), "years": 5.04})
     r = S.resolve(pd.DataFrame(rows), lambda d: YC)
-    got = r[r["source"] == "cash, resolved"].set_index("entity")["spread"]
+    got = r[r["source"].astype(str).str.startswith("cash")].set_index("entity")["spread"]
     assert abs(got["TIGHT"] - 61.8) < 0.5 and abs(got["WIDE"] - 288.4) < 1.0

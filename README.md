@@ -40,7 +40,7 @@ creditengine/
   sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
   market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
 scripts/run_all.py   reproduces every number and chart below (~6 min)
-tests/               177 tests
+tests/               182 tests
 pipeline/            data fetch (FRED, Tiingo) and dashboard build, run by GitHub Actions
 research/            pre-registration, credit-timing study, hash-chained forward log
 ```
@@ -57,7 +57,7 @@ A pricer is only useful if it matches the numbers the market settles on. The CDS
 | **ISDA** accrual-rebate test cases (cdsmodel.com) | 10 | all exact to the cent |
 | **Markit** EUR reconciliation, negative rates (2021) | 1 | −16,070.73 vs −16,070.7 |
 | **QuantLib** `IsdaCdsEngine`, random term-structured curves, dates, coupons, recoveries | 300 | max upfront difference **1.1e-15** |
-| **Real CDX IG trades**, DTCC public tape, 7 Dec 2026 (section 15) | 200 | settlement cash within a median **0.88bp** of notional |
+| **Real CDX IG trades**, DTCC public tape, 7 Dec 2026, SOFR curve from reported swaps (section 15) | 200 | settlement cash within a median **0.009bp** of notional (0.12bp median over 2026) |
 
 The discount curve is my own bootstrap of the deposits and swaps, not one taken from QuantLib. So the Markit match tests the curve construction, the schedule rules (IMM dates, step-in, T+3 settlement, the extra accrual day on the last period) and the leg integrals together.
 
@@ -313,7 +313,7 @@ Buying protection on a 200bp name from a weak (150bp) dealer costs 3bp running w
 
 Every US swap trade is reported to a swap data repository and published, anonymised, the same day. [`pipeline/dtcc.py`](pipeline/dtcc.py) downloads DTCC's daily cumulative credit report each weekday, keeps live new trades (errors, corrections and cancellations removed), selects the on-the-run 5y CDX IG and HY contracts, and stores the notional-weighted traded level, range, trade count and notional in [`data/cdx_daily.csv`](data/cdx_daily.csv), plus index-option flow by strike.
 
-**The engine checked against real trades.** Each IG trade reports its quoted spread *and* the cash that changed hands. On 7 December 2026 the engine's settlement cash (upfront less accrued, from the trade's spread) matched the reported cash within a median **0.88bp of notional across 200 trades**, the gap being the Treasury discount curve the engine uses for want of a free SOFR swap curve. HY trades in price; the tape's decimal price field turned out to be price / 10,000, which the reported cash confirms exactly. Tests in `tests/test_dtcc.py` run on real rows from that day.
+**The engine checked against real trades.** Each IG trade reports its quoted spread *and* the cash that changed hands. The engine discounts on a **SOFR OIS curve built from the same day's reported SOFR swaps** (the RATES report: spot-starting USD SOFR OIS trades, median par rate per tenor, about 21 tenors a day from 1 month to 40 years; [`creditengine.live.sofr_curve`](creditengine/live.py)). On that curve, the settlement cash the engine computes from each trade's spread matches the reported cash within a **median 0.009bp of notional on 7 December 2026** (200 trades), and a median 0.12bp across 249 days of 2026, with 84% of days under 0.25bp. The worst days are around US holidays, where the engine's weekends-only calendar puts settlement a day out. On a Treasury curve the same check was 0.88bp, so the remaining gap was the discount curve. HY trades in price; the tape's decimal price field turned out to be price / 10,000, which the reported cash confirms exactly. Tests in `tests/test_dtcc.py` run on real rows from that day.
 
 | 7 Dec 2026 | Avg level | Trades | Notional |
 |---|---|---|---|
@@ -349,9 +349,21 @@ Over the year, 3,493 option trades have a well-defined implied vol:
 
 ![CDX implied vols](charts/13_cdx_vols.png)
 
+## 18. Single-name CDS curves from real trades
+
+Single-name CDS are security-based swaps, reported to the SEC, and DTCC publishes them too, naming the reference entity. [`pipeline/dtcc.py`](pipeline/dtcc.py) keeps every USD single-name trade at a standard coupon (100bp or 500bp) and normalises entity names ("Alphabet Inc." and "ALPHABET INC" are one name). [`research/single_name_curves.py`](research/single_name_curves.py) then turns a year of them into curves.
+
+* **The data problem.** About two-thirds of trades report only the cash paid at settlement, unsigned, so the spread has two candidates: the protection buyer paid the cash, or received it. Both are solved through the ISDA engine (cached in `data/sn_candidates.csv.gz`). Often only one is economically possible (a negative spread otherwise) and it is used directly; otherwise the candidate is chosen against reported-spread or unambiguous prints on the same name, within 1.5 years of maturity and 10 report days, and only if it is clearly nearer. Anything else is dropped, as are prints more than three robust standard deviations from the name's local level (mis-keyed quotes). Names where reported and cash-implied spreads still disagree by more than 25% are flagged and not bootstrapped.
+* **Result.** 24,400 usable trades on the 25 most-traded names (December 2025 to December 2026), 62% of them recovered from cash. Latest 5y levels include Brazil 141bp, Mexico 97bp, Turkey 297bp, Egypt 364bp, Pemex 295bp, Oracle 364bp (from about 150bp at the start of 2026), Broadcom 179bp, Amazon 91bp, Alphabet 91bp and CoreWeave 1,224bp. Where three or more tenors trade, the curve is bootstrapped into an ISDA hazard curve on the SOFR curve (e.g. Oracle's implied 5y default probability is 27% at 40% recovery). Argentina and Whirlpool are flagged: their reported and cash-implied levels disagree.
+* **Tests** check the name normalisation, parsing on real rows, and that a tight and a wide name's cash trades are mapped back to the right spread.
+
+![Single-name curves](charts/14_single_name_curves.png)
+
+The synthetic single-name example in section 2 is kept because it is reproducible and exercises every risk measure; this section is the same machinery on real names.
+
 ## Data
 
-Sections 6–11 and 15–17 use real data: FRED, Tiingo, the Gilchrist-Zakrajsek spread (Federal Reserve) and the DTCC public swap tape. There is no free source of single-name CDS curves or CDX constituents (the DTCC tape has index trades, not constituent curves), so sections 2–5 run on a **seeded synthetic market**, labelled as such:
+Sections 6–11 and 15–18 use real data: FRED, Tiingo, the Gilchrist-Zakrajsek spread (Federal Reserve) and the DTCC public swap tape. The CDX constituents' own curves are not on any free source (the tape has single names for the most-traded entities only, section 18), so the index, tranche and simulation examples in sections 2–5 run on a **seeded synthetic market**, labelled as such:
 - 125 names with log-normally dispersed spreads around a CDX-IG-like level;
 - IG-shaped curves;
 - a USD swap curve;
@@ -363,7 +375,7 @@ Every function takes real quotes in the same format. The ISDA validation above u
 
 ```bash
 pip install -e ".[test]"
-pytest -q                      # 177 tests, ~1 min
+pytest -q                      # 182 tests, ~1 min
 python scripts/run_all.py      # every number and chart above, ~6 min
 ```
 
