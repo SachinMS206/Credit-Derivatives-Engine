@@ -40,7 +40,7 @@ creditengine/
   sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
   market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
 scripts/run_all.py   reproduces every number and chart below (~6 min)
-tests/               182 tests
+tests/               183 tests
 pipeline/            data fetch (FRED, Tiingo) and dashboard build, run by GitHub Actions
 research/            pre-registration, credit-timing study, hash-chained forward log
 ```
@@ -313,7 +313,7 @@ Buying protection on a 200bp name from a weak (150bp) dealer costs 3bp running w
 
 Every US swap trade is reported to a swap data repository and published, anonymised, the same day. [`pipeline/dtcc.py`](pipeline/dtcc.py) downloads DTCC's daily cumulative credit report each weekday, keeps live new trades (errors, corrections and cancellations removed), selects the on-the-run 5y CDX IG and HY contracts, and stores the notional-weighted traded level, range, trade count and notional in [`data/cdx_daily.csv`](data/cdx_daily.csv), plus index-option flow by strike.
 
-**The engine checked against real trades.** Each IG trade reports its quoted spread *and* the cash that changed hands. The engine discounts on a **SOFR OIS curve built from the same day's reported SOFR swaps** (the RATES report: spot-starting USD SOFR OIS trades, median par rate per tenor, about 21 tenors a day from 1 month to 40 years; [`creditengine.live.sofr_curve`](creditengine/live.py)). On that curve, the settlement cash the engine computes from each trade's spread matches the reported cash within a **median 0.009bp of notional on 7 December 2026** (200 trades), and a median 0.12bp across 249 days of 2026, with 84% of days under 0.25bp. The worst days are around US holidays, where the engine's weekends-only calendar puts settlement a day out. On a Treasury curve the same check was 0.88bp, so the remaining gap was the discount curve. HY trades in price; the tape's decimal price field turned out to be price / 10,000, which the reported cash confirms exactly. Tests in `tests/test_dtcc.py` run on real rows from that day.
+**The engine checked against real trades.** Each IG trade reports its quoted spread *and* the cash that changed hands. The engine discounts on a **SOFR OIS curve built from the same day's reported SOFR swaps** (the RATES report: spot-starting USD SOFR OIS trades, median par rate per tenor, about 21 tenors a day from 1 month to 40 years; [`creditengine.live.sofr_curve`](creditengine/live.py)). On that curve, the settlement cash the engine computes from each trade's spread matches the reported cash within a **median 0.009bp of notional on 7 December 2026** (200 trades), and a median 0.12bp across 249 days of 2026, with 84% of days under 0.25bp. The worst days are those with a thin SOFR swap tape (31 December 2025: 9 swap trades across 6 tenors, against about 650 on a typical day). A New York holiday calendar was tested as an explanation and rejected: it left the median unchanged (0.114bp) and near holidays the ISDA weekends-only calendar matched reported cash slightly better (0.105bp vs 0.117bp), so the engine keeps the standard model's calendar; `dates.use_calendar("usny")` remains available ([`research/cdx_cash_check.py`](research/cdx_cash_check.py)). On a Treasury curve the same check was 0.88bp, so the remaining gap was the discount curve. HY trades in price; the tape's decimal price field turned out to be price / 10,000, which the reported cash confirms exactly. Tests in `tests/test_dtcc.py` run on real rows from that day.
 
 | 7 Dec 2026 | Avg level | Trades | Notional |
 |---|---|---|---|
@@ -375,7 +375,7 @@ Every function takes real quotes in the same format. The ISDA validation above u
 
 ```bash
 pip install -e ".[test]"
-pytest -q                      # 182 tests, ~1 min
+pytest -q                      # 183 tests, ~1 min
 python scripts/run_all.py      # every number and chart above, ~6 min
 ```
 
