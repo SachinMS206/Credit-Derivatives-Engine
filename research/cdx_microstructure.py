@@ -118,7 +118,9 @@ def option_summary() -> dict:
         slope = float(np.polyfit(xs["moneyness"], xs["vol"], 1)[0]) if len(xs) >= 5 and xs["moneyness"].std() > 0 else None
         out[name] = {"atm_vol_median": round(float(ts.median()), 3) if len(ts) else None,
                      "atm_vol_latest": round(float(ts.iloc[-1]), 3) if len(ts) else None,
-                     "atm_vol_range": [round(float(ts.min()), 3), round(float(ts.max()), 3)] if len(ts) else None,
+                     # middle 80% of daily medians: thin days and the odd mis-keyed premium make the extremes noise
+                     "atm_vol_range": [round(float(ts.quantile(0.1)), 3), round(float(ts.quantile(0.9)), 3)] if len(ts) else None,
+                     "atm_vol_days": int(len(ts)),
                      "skew_vol_per_unit_moneyness": round(slope, 3) if slope is not None else None,
                      "share_payers": round(float((x["type"] == "payer").mean()), 3)}
     return out
@@ -144,6 +146,7 @@ def charts(t: pd.DataFrame, otr: pd.Series, liq: dict, rl: list[dict]) -> None:
     ax[0].legend(frameon=False, fontsize=8)
     ax[1].set_title("Share of volume by New York hour (%)", fontsize=10, loc="left")
     ax[1].set_xlabel("Hour (ET)")
+    ax[1].set_xlim(6, 18)
     ax[1].legend(frameon=False, fontsize=8)
     for r in rl:
         d = [x for x in r["days"] if x["share_new"] is not None]
@@ -152,6 +155,7 @@ def charts(t: pd.DataFrame, otr: pd.Series, liq: dict, rl: list[dict]) -> None:
         k = [x["date"] for x in d].index(r["roll_date"]) if r["roll_date"] in [x["date"] for x in d] else 0
         ax[2].plot(np.arange(len(d)) - k, [x["share_new"] * 100 for x in d],
                    color=blue if r["index"].endswith("IG") else orange, marker="o", ms=3,
+                   ls="--" if r["roll_date"][5:7] in ("03", "04") else "-",
                    label=f"{r['index'].replace('CDX.NA.', 'CDX ')} {r['roll_date'][:7]} roll")
     ax[2].axvline(0, color=grey, lw=0.8)
     ax[2].set_title("Roll: new series' share of volume (%)", fontsize=10, loc="left")
@@ -171,12 +175,15 @@ def charts(t: pd.DataFrame, otr: pd.Series, liq: dict, rl: list[dict]) -> None:
         for name, c in (("CDX.NA.IG", blue), ("CDX.NA.HY", orange)):
             x = v[(v["index"] == name)]
             atm = x[x["moneyness"].between(0.95, 1.05) & (x["T_years"] < 0.35)].groupby("date")["vol"].median()
-            ax[0].plot(pd.to_datetime(atm.index), atm.values * 100, color=c, marker=".", lw=1,
-                       label=name.replace("CDX.NA.", "CDX "))
+            ax[0].scatter(pd.to_datetime(atm.index), atm.values * 100, color=c, s=5, alpha=0.25)
+            sm = atm.rolling(10, min_periods=4).median()
+            ax[0].plot(pd.to_datetime(sm.index), sm.values * 100, color=c, lw=1.6,
+                       label=name.replace("CDX.NA.", "CDX ") + " (10-day median)")
             last = x[x["date"] >= sorted(x["date"].unique())[-min(10, x["date"].nunique())]] if len(x) else x
-            last = last[last["T_years"] < 0.35]
+            last = last[(last["T_years"] < 0.35) & last["vol"].between(0.05, 1.5)]
             ax[1].scatter(last["moneyness"], last["vol"] * 100, s=np.clip(last["notional_mm"] / 10, 6, 60), color=c,
                           alpha=0.6, label=name.replace("CDX.NA.", "CDX ") + " (last 10 days, <4m expiry)")
+        ax[0].set_ylim(0, 100)
         ax[0].set_title("At-the-money implied vol from real option trades (%)", fontsize=10, loc="left")
         ax[1].set_title("Skew: implied vol vs strike / forward (bubble = notional)", fontsize=10, loc="left")
         ax[1].set_xlabel("Strike / underlying spread")

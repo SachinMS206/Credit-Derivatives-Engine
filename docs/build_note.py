@@ -28,7 +28,8 @@ story = [
    "CDX indices and index options, single-name CDS options, synthetic CDO tranches, structural (equity-implied) credit, "
    "CVA with wrong-way risk, and adjoint (AAD) risk in JAX. It reconciles to Markit and QuantLib, runs daily on real "
    "Treasury, ICE spread and DTCC-reported CDX trade data through GitHub Actions, and is used to size a pre-registered CDX HY vs IG trade that is "
-   "tracked live. 169 automated tests; every number below comes from the repository's scripts and tests."),
+   "tracked live. A year of the DTCC tape (196,000 CDX trades) adds liquidity and index-roll statistics and implied vols from "
+   "3,493 real option trades (median at-the-money IG vol 35%). 177 automated tests; every number below comes from the repository's scripts and tests."),
  P("1. Validation: does it price like the market?", h2),
 ]
 t = Table([
@@ -44,13 +45,11 @@ t.setStyle(TableStyle([("FONT", (0,0), (-1,-1), "Helvetica", 9), ("FONT", (0,0),
   ("TEXTCOLOR", (0,0), (-1,0), NAVY), ("LINEBELOW", (0,0), (-1,0), 0.6, NAVY), ("LINEBELOW", (0,1), (-1,-1), 0.25, colors.HexColor("#dddddd")),
   ("ALIGN", (1,0), (1,-1), "CENTER"), ("TOPPADDING", (0,0), (-1,-1), 2.2), ("BOTTOMPADDING", (0,0), (-1,-1), 2.2)]))
 story += [t, Spacer(1, 3),
- P("Along the way, the build found a convention on which QuantLib and the ISDA C code disagree (where survival is observed in "
-   "the last coupon period). Markit's grid sides with the C code ($0.00035 worst error vs $0.0020), which is now a regression test."),
+ P("The build also found a last-period convention on which QuantLib and the ISDA C code disagree; Markit sides with the C code."),
  P("2. What three credit-timing studies found", h2),
  P("Three pre-registered studies (the rules were committed to git before the data was downloaded) tested 81 credit-timing "
-   "strategies across 13 credit ETFs, against simply holding duration-hedged credit. <b>None beat the benchmark after "
-   "correcting for the number of trials.</b> The hedged credit premium is real, and hard to improve on with timing; the two "
-   "most robust candidates are tracked live in a hash-chained log rather than claimed."),
+   "strategies across 13 credit ETFs against holding duration-hedged credit. <b>None beat the benchmark after "
+   "correcting for the number of trials</b>; the two most robust are tracked live rather than claimed."),
  P("3. Equity-implied credit (capital-structure view)", h2),
  P("CreditGrades (uncertain default barrier) is validated against numerical integration (1e-7) and Monte Carlo, and bridged into "
    "ISDA hazard curves. Applied to the S&amp;P 500 and VIX, fitted on 2003-14 and then frozen, the model tracks the Gilchrist-Zakrajsek "
@@ -76,7 +75,7 @@ story += [
  B("<b>Position.</b> Sell $10m CDX HY 5y protection; buy CDX IG 5y protection sized so IG CS01 = 3.67 x HY CS01 (both from the engine); positive carry."),
  B("<b>Rules, frozen and SHA-256 hashed before entry.</b> Enter at the first close on or after 7 Dec 2026; target X at or below -13.6bp; "
    "stop one standard deviation (14.5bp) against; 60-trading-day time stop. Repriced daily through the ISDA engine."),
- B("<b>Status at writing.</b> Awaiting the entry close (last reading X = +10.0bp, 4 Dec). The outcome will be added here when the trade closes, whichever way it goes."),
+ B("<b>Status at writing.</b> Entered at the 7 Dec 2026 close at X = +10.7bp (target -13.6bp, stop +25.2bp), marked daily on the proxies and at real CDX levels. The result will be written up automatically when an exit rule fires, whichever way it goes."),
  Spacer(1, 4),
  P("Limitations: Trade 1's rules run on ICE bond-spread proxies registered before the real CDX feed was added (shadow marks at real "
    "CDX levels are tracked alongside); the tranche and simulation examples run on a labelled synthetic market; one trade is not "

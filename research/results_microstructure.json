@@ -1,80 +1,577 @@
 {
  "period": [
-  "2026-12-07",
+  "2025-12-09",
   "2026-12-07"
  ],
- "report_days": 1,
- "trades": 732,
+ "report_days": 250,
+ "trades": 195992,
  "liquidity": {
   "CDX.NA.HY": {
-   "days": 1,
-   "median_daily_trades": 317.0,
-   "median_daily_notional_bn": 5.78,
+   "days": 249,
+   "median_daily_trades": 327.0,
+   "median_daily_notional_bn": 6.94,
    "trade_size_mm": {
     "p10": 3.0,
-    "median": 10.0,
-    "p90": 42.0
+    "median": 15.0,
+    "p90": 50.0
    },
-   "share_capped_trades": 0.032,
-   "share_block_trades": 0.095,
-   "share_notional_8am_12pm_NY": 0.472,
+   "share_capped_trades": 0.053,
+   "share_block_trades": 0.17,
+   "share_notional_8am_12pm_NY": 0.534,
    "volume_by_NY_hour_pct": {
-    "7": 5.6,
-    "8": 7.3,
-    "9": 12.6,
-    "10": 15.5,
-    "11": 11.7,
-    "12": 9.8,
-    "13": 8.8,
-    "14": 10.4,
-    "15": 14.0,
-    "16": 4.1
+    "6": 0.0,
+    "7": 5.9,
+    "8": 10.2,
+    "9": 14.5,
+    "10": 16.3,
+    "11": 12.4,
+    "12": 9.3,
+    "13": 8.5,
+    "14": 8.2,
+    "15": 10.4,
+    "16": 4.2,
+    "17": 0.1
    }
   },
   "CDX.NA.IG": {
-   "days": 1,
-   "median_daily_trades": 373.0,
-   "median_daily_notional_bn": 28.76,
+   "days": 250,
+   "median_daily_trades": 320.5,
+   "median_daily_notional_bn": 28.47,
    "trade_size_mm": {
     "p10": 10.0,
     "median": 50.0,
-    "p90": 200.0
+    "p90": 250.0
    },
-   "share_capped_trades": 0.08,
-   "share_block_trades": 0.126,
-   "share_notional_8am_12pm_NY": 0.436,
+   "share_capped_trades": 0.122,
+   "share_block_trades": 0.169,
+   "share_notional_8am_12pm_NY": 0.53,
    "volume_by_NY_hour_pct": {
-    "7": 8.2,
-    "8": 9.8,
-    "9": 12.1,
-    "10": 8.6,
-    "11": 13.2,
-    "12": 6.3,
-    "13": 12.7,
-    "14": 12.4,
-    "15": 10.6,
-    "16": 6.2
+    "3": 0.0,
+    "4": 0.0,
+    "5": 0.0,
+    "6": 0.0,
+    "7": 6.8,
+    "8": 10.5,
+    "9": 14.3,
+    "10": 15.5,
+    "11": 12.7,
+    "12": 8.6,
+    "13": 7.9,
+    "14": 9.0,
+    "15": 10.2,
+    "16": 4.5,
+    "17": 0.1
    }
   }
  },
- "rolls": [],
- "roll_paths": [],
+ "rolls": [
+  {
+   "index": "CDX.NA.HY",
+   "roll_date": "2026-03-27",
+   "old_maturity": "2030-12-20",
+   "new_maturity": "2031-06-20",
+   "unit": "price points",
+   "first_day_new_series_80pct_of_volume": "2026-04-03",
+   "median_roll_spread_after_roll": -0.42
+  },
+  {
+   "index": "CDX.NA.HY",
+   "roll_date": "2026-09-28",
+   "old_maturity": "2031-06-20",
+   "new_maturity": "2031-12-20",
+   "unit": "price points",
+   "first_day_new_series_80pct_of_volume": "2026-10-01",
+   "median_roll_spread_after_roll": -0.019
+  },
+  {
+   "index": "CDX.NA.IG",
+   "roll_date": "2026-03-20",
+   "old_maturity": "2030-12-20",
+   "new_maturity": "2031-06-20",
+   "unit": "bp",
+   "first_day_new_series_80pct_of_volume": "2026-03-27",
+   "median_roll_spread_after_roll": 4.423
+  },
+  {
+   "index": "CDX.NA.IG",
+   "roll_date": "2026-09-22",
+   "old_maturity": "2031-06-20",
+   "new_maturity": "2031-12-20",
+   "unit": "bp",
+   "first_day_new_series_80pct_of_volume": "2026-09-29",
+   "median_roll_spread_after_roll": 6.76
+  }
+ ],
+ "roll_paths": [
+  {
+   "index": "CDX.NA.HY",
+   "roll_date": "2026-03-27",
+   "old_maturity": "2030-12-20",
+   "new_maturity": "2031-06-20",
+   "unit": "price points",
+   "first_day_new_series_80pct_of_volume": "2026-04-03",
+   "median_roll_spread_after_roll": -0.42,
+   "days": [
+    {
+     "date": "2026-03-20",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-23",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-24",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-25",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-26",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-27",
+     "share_new": 0.527,
+     "roll_spread": -0.586
+    },
+    {
+     "date": "2026-03-30",
+     "share_new": 0.596,
+     "roll_spread": -0.489
+    },
+    {
+     "date": "2026-03-31",
+     "share_new": 0.722,
+     "roll_spread": -0.43
+    },
+    {
+     "date": "2026-04-01",
+     "share_new": 0.715,
+     "roll_spread": -0.461
+    },
+    {
+     "date": "2026-04-02",
+     "share_new": 0.738,
+     "roll_spread": -0.42
+    },
+    {
+     "date": "2026-04-03",
+     "share_new": 0.98,
+     "roll_spread": -0.437
+    },
+    {
+     "date": "2026-04-06",
+     "share_new": 0.824,
+     "roll_spread": -0.455
+    },
+    {
+     "date": "2026-04-07",
+     "share_new": 0.883,
+     "roll_spread": -0.479
+    },
+    {
+     "date": "2026-04-08",
+     "share_new": 0.834,
+     "roll_spread": -0.391
+    },
+    {
+     "date": "2026-04-09",
+     "share_new": 0.891,
+     "roll_spread": -0.407
+    },
+    {
+     "date": "2026-04-10",
+     "share_new": 0.82,
+     "roll_spread": -0.375
+    },
+    {
+     "date": "2026-04-13",
+     "share_new": 0.857,
+     "roll_spread": -0.369
+    },
+    {
+     "date": "2026-04-14",
+     "share_new": 0.784,
+     "roll_spread": -0.291
+    },
+    {
+     "date": "2026-04-15",
+     "share_new": 0.867,
+     "roll_spread": -0.288
+    },
+    {
+     "date": "2026-04-16",
+     "share_new": 0.88,
+     "roll_spread": -0.174
+    }
+   ]
+  },
+  {
+   "index": "CDX.NA.HY",
+   "roll_date": "2026-09-28",
+   "old_maturity": "2031-06-20",
+   "new_maturity": "2031-12-20",
+   "unit": "price points",
+   "first_day_new_series_80pct_of_volume": "2026-10-01",
+   "median_roll_spread_after_roll": -0.019,
+   "days": [
+    {
+     "date": "2026-09-21",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-09-22",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-09-23",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-09-24",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-09-25",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-09-28",
+     "share_new": 0.531,
+     "roll_spread": -0.044
+    },
+    {
+     "date": "2026-09-29",
+     "share_new": 0.7,
+     "roll_spread": -0.021
+    },
+    {
+     "date": "2026-09-30",
+     "share_new": 0.746,
+     "roll_spread": -0.018
+    },
+    {
+     "date": "2026-10-01",
+     "share_new": 0.853,
+     "roll_spread": -0.068
+    },
+    {
+     "date": "2026-10-02",
+     "share_new": 0.853,
+     "roll_spread": -0.005
+    },
+    {
+     "date": "2026-10-05",
+     "share_new": 0.868,
+     "roll_spread": -0.019
+    },
+    {
+     "date": "2026-10-06",
+     "share_new": 0.839,
+     "roll_spread": -0.008
+    },
+    {
+     "date": "2026-10-07",
+     "share_new": 0.905,
+     "roll_spread": -0.017
+    },
+    {
+     "date": "2026-10-08",
+     "share_new": 0.915,
+     "roll_spread": -0.047
+    },
+    {
+     "date": "2026-10-09",
+     "share_new": 0.896,
+     "roll_spread": -0.027
+    },
+    {
+     "date": "2026-10-13",
+     "share_new": 0.889,
+     "roll_spread": -0.008
+    },
+    {
+     "date": "2026-10-14",
+     "share_new": 0.951,
+     "roll_spread": -0.015
+    },
+    {
+     "date": "2026-10-15",
+     "share_new": 0.924,
+     "roll_spread": 0.007
+    },
+    {
+     "date": "2026-10-16",
+     "share_new": 0.942,
+     "roll_spread": -0.026
+    },
+    {
+     "date": "2026-10-19",
+     "share_new": 0.902,
+     "roll_spread": -0.023
+    }
+   ]
+  },
+  {
+   "index": "CDX.NA.IG",
+   "roll_date": "2026-03-20",
+   "old_maturity": "2030-12-20",
+   "new_maturity": "2031-06-20",
+   "unit": "bp",
+   "first_day_new_series_80pct_of_volume": "2026-03-27",
+   "median_roll_spread_after_roll": 4.423,
+   "days": [
+    {
+     "date": "2026-03-13",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-16",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-17",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-18",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-19",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-03-20",
+     "share_new": 0.521,
+     "roll_spread": 4.491
+    },
+    {
+     "date": "2026-03-23",
+     "share_new": 0.639,
+     "roll_spread": 4.661
+    },
+    {
+     "date": "2026-03-24",
+     "share_new": 0.662,
+     "roll_spread": 4.519
+    },
+    {
+     "date": "2026-03-25",
+     "share_new": 0.711,
+     "roll_spread": 4.564
+    },
+    {
+     "date": "2026-03-26",
+     "share_new": 0.736,
+     "roll_spread": 4.477
+    },
+    {
+     "date": "2026-03-27",
+     "share_new": 0.828,
+     "roll_spread": 4.648
+    },
+    {
+     "date": "2026-03-30",
+     "share_new": 0.863,
+     "roll_spread": 4.324
+    },
+    {
+     "date": "2026-03-31",
+     "share_new": 0.8,
+     "roll_spread": 4.239
+    },
+    {
+     "date": "2026-04-01",
+     "share_new": 0.815,
+     "roll_spread": 4.423
+    },
+    {
+     "date": "2026-04-02",
+     "share_new": 0.897,
+     "roll_spread": 4.596
+    },
+    {
+     "date": "2026-04-03",
+     "share_new": 0.944,
+     "roll_spread": 4.33
+    },
+    {
+     "date": "2026-04-06",
+     "share_new": 0.922,
+     "roll_spread": 4.373
+    },
+    {
+     "date": "2026-04-07",
+     "share_new": 0.878,
+     "roll_spread": 4.254
+    },
+    {
+     "date": "2026-04-08",
+     "share_new": 0.869,
+     "roll_spread": 4.351
+    },
+    {
+     "date": "2026-04-09",
+     "share_new": 0.876,
+     "roll_spread": 4.206
+    }
+   ]
+  },
+  {
+   "index": "CDX.NA.IG",
+   "roll_date": "2026-09-22",
+   "old_maturity": "2031-06-20",
+   "new_maturity": "2031-12-20",
+   "unit": "bp",
+   "first_day_new_series_80pct_of_volume": "2026-09-29",
+   "median_roll_spread_after_roll": 6.76,
+   "days": [
+    {
+     "date": "2026-09-15",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-09-16",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-09-17",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-09-18",
+     "share_new": 0.0,
+     "roll_spread": null
+    },
+    {
+     "date": "2026-09-21",
+     "share_new": 0.494,
+     "roll_spread": 6.538
+    },
+    {
+     "date": "2026-09-22",
+     "share_new": 0.551,
+     "roll_spread": 6.584
+    },
+    {
+     "date": "2026-09-23",
+     "share_new": 0.627,
+     "roll_spread": 6.645
+    },
+    {
+     "date": "2026-09-24",
+     "share_new": 0.702,
+     "roll_spread": 6.547
+    },
+    {
+     "date": "2026-09-25",
+     "share_new": 0.751,
+     "roll_spread": 6.684
+    },
+    {
+     "date": "2026-09-28",
+     "share_new": 0.749,
+     "roll_spread": 6.939
+    },
+    {
+     "date": "2026-09-29",
+     "share_new": 0.822,
+     "roll_spread": 6.76
+    },
+    {
+     "date": "2026-09-30",
+     "share_new": 0.819,
+     "roll_spread": 6.704
+    },
+    {
+     "date": "2026-10-01",
+     "share_new": 0.87,
+     "roll_spread": 6.641
+    },
+    {
+     "date": "2026-10-02",
+     "share_new": 0.916,
+     "roll_spread": 6.778
+    },
+    {
+     "date": "2026-10-05",
+     "share_new": 0.892,
+     "roll_spread": 6.705
+    },
+    {
+     "date": "2026-10-06",
+     "share_new": 0.869,
+     "roll_spread": 6.865
+    },
+    {
+     "date": "2026-10-07",
+     "share_new": 0.881,
+     "roll_spread": 6.939
+    },
+    {
+     "date": "2026-10-08",
+     "share_new": 0.908,
+     "roll_spread": 7.047
+    },
+    {
+     "date": "2026-10-09",
+     "share_new": 0.866,
+     "roll_spread": 7.144
+    },
+    {
+     "date": "2026-10-13",
+     "share_new": 0.91,
+     "roll_spread": 7.195
+    }
+   ]
+  }
+ ],
  "options": {
-  "trades_with_implied_vol": 12,
-  "days": 1,
+  "trades_with_implied_vol": 3493,
+  "days": 246,
   "CDX.NA.HY": {
-   "atm_vol_median": null,
-   "atm_vol_latest": null,
-   "atm_vol_range": null,
-   "skew_vol_per_unit_moneyness": 0.231,
-   "share_payers": 1.0
+   "atm_vol_median": 0.303,
+   "atm_vol_latest": 0.404,
+   "atm_vol_range": [
+    0.231,
+    0.453
+   ],
+   "atm_vol_days": 151,
+   "skew_vol_per_unit_moneyness": 0.509,
+   "share_payers": 0.82
   },
   "CDX.NA.IG": {
-   "atm_vol_median": null,
-   "atm_vol_latest": null,
-   "atm_vol_range": null,
-   "skew_vol_per_unit_moneyness": 1.857,
-   "share_payers": 1.0
+   "atm_vol_median": 0.348,
+   "atm_vol_latest": 0.36,
+   "atm_vol_range": [
+    0.285,
+    0.461
+   ],
+   "atm_vol_days": 98,
+   "skew_vol_per_unit_moneyness": 0.357,
+   "share_payers": 0.785
   }
  }
 }
