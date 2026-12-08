@@ -26,8 +26,8 @@ story = [
  P("<b>Summary.</b> A credit derivatives library written from scratch in Python (NumPy/SciPy): ISDA Standard Model CDS, "
    "CDX indices and index options, single-name CDS options, synthetic CDO tranches, structural (equity-implied) credit, "
    "CVA with wrong-way risk, and adjoint (AAD) risk in JAX. It reconciles to Markit and QuantLib, runs daily on real "
-   "Treasury and ICE spread data through GitHub Actions, and is used to size a pre-registered CDX HY vs IG trade that is "
-   "tracked live. 164 automated tests; every number below comes from the repository's scripts and tests."),
+   "Treasury, ICE spread and DTCC-reported CDX trade data through GitHub Actions, and is used to size a pre-registered CDX HY vs IG trade that is "
+   "tracked live. 169 automated tests; every number below comes from the repository's scripts and tests."),
  P("1. Validation: does it price like the market?", h2),
 ]
 t = Table([
@@ -37,6 +37,7 @@ t = Table([
   ["Markit EUR reconciliation, negative rates", "1", "-16,070.73 vs -16,070.7"],
   ["QuantLib IsdaCdsEngine, random curves and trades", "300", "max upfront difference 1.1e-15"],
   ["QuantLib BlackCdsOptionEngine (CDS options)", "18", "forward within 0.5bp, premium within 2%"],
+  ["Real CDX IG trades, DTCC public tape (7 Dec 2026)", "200", "settlement cash within 0.9bp of notional"],
 ], colWidths=[85*mm, 18*mm, 67*mm])
 t.setStyle(TableStyle([("FONT", (0,0), (-1,-1), "Helvetica", 9), ("FONT", (0,0), (-1,0), "Helvetica-Bold", 9),
   ("TEXTCOLOR", (0,0), (-1,0), NAVY), ("LINEBELOW", (0,0), (-1,0), 0.6, NAVY), ("LINEBELOW", (0,1), (-1,-1), 0.25, colors.HexColor("#dddddd")),
@@ -76,8 +77,9 @@ story += [
    "stop one standard deviation (14.5bp) against; 60-trading-day time stop. Repriced daily through the ISDA engine."),
  B("<b>Status at writing.</b> Awaiting the entry close (last reading X = +10.0bp, 4 Dec). The outcome will be added here when the trade closes, whichever way it goes."),
  Spacer(1, 4),
- P("Limitations: the live layer uses ICE bond spreads as CDX proxies (there is no free CDX quote feed), the CDX, tranche and simulation examples in the library "
-   "documentation run on a labelled synthetic market, and one trade is not evidence of skill. Not investment advice.", small),
+ P("Limitations: Trade 1's rules run on ICE bond-spread proxies registered before the real CDX feed was added (shadow marks at real "
+   "CDX levels are tracked alongside); the tranche and simulation examples run on a labelled synthetic market; one trade is not "
+   "evidence of skill. Not investment advice.", small),
 ]
 
 def footer(c, d):

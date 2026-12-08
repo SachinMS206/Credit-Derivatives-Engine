@@ -1,0 +1,15 @@
+{
+ "note": "real on-the-run CDX levels (DTCC tape); Trade 1 rules still run on the registered OAS proxies",
+ "status": "AWAITING_ENTRY",
+ "levels": [
+  {
+   "date": "2026-12-07",
+   "ig_bp": 60.035,
+   "hy_bp": 370.55,
+   "hy_price": 105.1553,
+   "X_cdx_bp": 150.22,
+   "ig_trades": 373,
+   "hy_trades": 318
+  }
+ ]
+}

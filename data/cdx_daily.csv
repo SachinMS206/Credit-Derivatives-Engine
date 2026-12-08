@@ -1,0 +1,3 @@
+date,index,maturity,trades,notional_mm,capped_trades,level,level_unit,spread_bp,low,high,cash_check_trades,cash_check_median_bp,cash_check_max_bp,price,quoted_as_spread
+2026-12-07,CDX.NA.HY,2031-12-20,318,5778.7,10,105.1553,price,370.55,104.95,105.36,200,0.0,0.003,105.1553,1.0
+2026-12-07,CDX.NA.IG,2031-12-20,373,28758.7,30,60.035,bp,60.035,59.135,60.87,200,0.881,0.9,,
