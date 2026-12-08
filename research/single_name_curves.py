@@ -37,6 +37,7 @@ from creditengine import cds as C  # noqa: E402
 
 BUCKETS = [1, 2, 3, 4, 5, 7, 10]
 TOP_N = 25
+MIN_TRADES = 100   # below this a name's curve is too thin to report
 REC = 0.4
 
 
@@ -60,42 +61,108 @@ def candidates(td: date, mat: date, coupon: float, cash: float, acc: float, yc) 
     return out[0], out[1]
 
 
-def resolve(t: pd.DataFrame, curve_for) -> pd.DataFrame:
-    """Give every usable trade a quoted spread: as reported, or the cash candidate nearest the anchors."""
+CACHE = ROOT / "data" / "sn_candidates.csv.gz"
+KEY = ["date", "ts", "entity", "maturity", "coupon_bp", "cash_frac"]
+ANCHOR_YEARS = 1.5      # anchors must be on the same part of the curve
+ANCHOR_DAYS = 10        # ... and within this many report days
+
+
+def _candidates_cached(t: pd.DataFrame, curve_for, cache: pathlib.Path | None) -> pd.DataFrame:
+    """Both candidate spreads (buyer paid / received the cash) for every cash-only trade.
+
+    Solving them is the expensive part (two ISDA inversions per trade), so they
+    are cached by trade key; the resolution rule below is cheap and can change
+    without recomputing anything.
+    """
+    cash = t[t["spread_bp"].isna() & t["cash_frac"].notna()].copy()
+    for k in KEY:
+        cash[k] = cash[k].astype(str)
+    done = pd.read_csv(cache, dtype={k: str for k in KEY}) if cache is not None and cache.exists() else pd.DataFrame(columns=KEY + ["s_pay", "s_rec"])
+    m = cash.merge(done, on=KEY, how="left")
+    todo = m[m["s_pay"].isna() & m["s_rec"].isna() & ~m.set_index(KEY).index.isin(done.set_index(KEY).index)]
+    curves: dict = {}
+    new = []
+    for _, r in todo.iterrows():
+        td, mat = date.fromisoformat(r["date"]), date.fromisoformat(r["maturity"])
+        if r["date"] not in curves:
+            curves[r["date"]] = curve_for(td)
+        cpn = float(r["coupon_bp"]) / 1e4
+        acc = cpn * C.CDS(td, mat, cpn, REC).accrued_days() / 360
+        s1, s2 = candidates(td, mat, cpn, float(r["cash_frac"]), acc, curves[r["date"]])
+        new.append({**{k: r[k] for k in KEY}, "s_pay": s1, "s_rec": s2})
+    allc = pd.concat([done, pd.DataFrame(new)], ignore_index=True) if new else done
+    allc = allc.drop_duplicates(subset=KEY)          # identical trades share a key and their candidates
+    if cache is not None and new:
+        allc.to_csv(cache, index=False, compression="gzip")
+    out = cash.drop(columns=[c for c in ("s_pay", "s_rec") if c in cash]).merge(allc, on=KEY, how="left")
+    out.index = cash.index
+    return out
+
+
+def resolve(t: pd.DataFrame, curve_for, cache: pathlib.Path | None = None) -> pd.DataFrame:
+    """Give every usable trade a quoted spread.
+
+    * reported spread: used as is;
+    * cash only, one candidate economically possible (the other is negative or
+      unreachable): that candidate;
+    * cash only, both possible: the candidate nearer (in log terms) to the
+      median of anchor prints on the same entity, within ANCHOR_YEARS of
+      maturity and ANCHOR_DAYS report days, and only if it is clearly nearer
+      (the other is at least twice as far); otherwise the trade is dropped.
+      Anchors are reported spreads and unambiguous cash trades.
+    """
     t = t.copy()
     t["spread"] = t["spread_bp"]
     t["source"] = np.where(t["spread_bp"].notna(), "quoted", None)
+    c = _candidates_cached(t, curve_for, cache)
+    valid = lambda x: np.isfinite(x) and x > 0  # noqa: E731
+    for i, r in c.iterrows():
+        cs = [x for x in (r["s_pay"], r["s_rec"]) if valid(x)]
+        if len(cs) == 1:
+            t.at[i, "spread"], t.at[i, "source"] = cs[0], "cash, unambiguous"
     dates = sorted(t["date"].unique())
-    pos = {d: i for i, d in enumerate(dates)}
-    curves: dict = {}
-    for _ent, g in t.groupby("entity"):
-        q = g[g["spread_bp"].notna()]
-        if q.empty:
+    pos = {d: k for k, d in enumerate(dates)}
+    t["_k"] = t["date"].map(pos)
+    for i, r in c.iterrows():
+        if pd.notna(t.at[i, "spread"]):
             continue
-        for i, r in g[g["spread_bp"].isna() & g["cash_frac"].notna()].iterrows():
-            k = pos[r["date"]]
-            near = q[q["date"].map(pos).sub(k).abs() <= 10]
-            if near.empty:
+        cs = [x for x in (r["s_pay"], r["s_rec"]) if valid(x)]
+        if len(cs) != 2:
+            continue
+        g = t[(t["entity"] == t.at[i, "entity"]) & t["spread"].notna()]
+        near = g[((g["_k"] - t.at[i, "_k"]).abs() <= ANCHOR_DAYS) & ((g["years"] - t.at[i, "years"]).abs() <= ANCHOR_YEARS)]
+        if near.empty:
+            continue
+        anchor = near["spread"].median()
+        d = sorted((abs(np.log(x / anchor)), x) for x in cs)
+        if d[0][0] * 2 < d[1][0]:
+            t.at[i, "spread"], t.at[i, "source"] = d[0][1], "cash, resolved"
+    return t[t["spread"].notna()].drop(columns=["_k"])
+
+
+def robust(r: pd.DataFrame) -> pd.DataFrame:
+    """Drop prints far from the entity's local level (mis-keyed quotes): more than
+    3 robust standard deviations (in log spread) from the median of the
+    surrounding +-5 report days, within the same tenor bucket."""
+    r = r.copy()
+    r["b"] = r["years"].map(bucket)
+    r["ls"] = np.log(r["spread"])
+    dates = sorted(r["date"].unique())
+    pos = {d: i for i, d in enumerate(dates)}
+    r["k"] = r["date"].map(pos)
+    keep = np.ones(len(r), bool)
+    for (_, _), g in r.groupby(["entity", "b"]):
+        if len(g) < 5:
+            continue
+        for idx, row in g.iterrows():
+            w = g[(g["k"] - row["k"]).abs() <= 5]["ls"]
+            if len(w) < 4:
                 continue
-            # compare like with like: anchor at the closest maturity
-            anchor = near.iloc[(near["years"] - r["years"]).abs().argsort()[:3]]["spread_bp"].median()
-            td, mat = date.fromisoformat(r["date"]), date.fromisoformat(r["maturity"])
-            if r["date"] not in curves:
-                curves[r["date"]] = curve_for(td)
-            cpn = r["coupon_bp"] / 1e4
-            acc = cpn * C.CDS(td, mat, cpn, REC).accrued_days() / 360
-            s1, s2 = candidates(td, mat, cpn, float(r["cash_frac"]), acc, curves[r["date"]])
-            c = [s for s in (s1, s2) if np.isfinite(s) and s > 0]
-            if not c:
-                continue
-            best = min(c, key=lambda s: abs(np.log(s / anchor)))
-            other = max(c, key=lambda s: abs(np.log(s / anchor))) if len(c) == 2 else None
-            # only accept when the choice is clear: the chosen candidate is within 50% of the anchor
-            # and the other one is not
-            if abs(np.log(best / anchor)) < np.log(1.5) and (other is None or abs(np.log(other / anchor)) > np.log(1.5)):
-                t.at[i, "spread"] = best
-                t.at[i, "source"] = "cash, resolved"
-    return t[t["spread"].notna()]
+            med = w.median()
+            mad = max(1.4826 * (w - med).abs().median(), 0.05)
+            if abs(row["ls"] - med) > 3 * mad:
+                keep[r.index.get_loc(idx)] = False
+    return r[keep].drop(columns=["ls", "k"])
 
 
 def bucket(y: float) -> int:
@@ -104,7 +171,7 @@ def bucket(y: float) -> int:
 
 def analyse(t: pd.DataFrame, curve_for) -> dict:
     top = t["entity"].value_counts().head(TOP_N).index
-    r = resolve(t[t["entity"].isin(top)], curve_for)
+    r = robust(resolve(t[t["entity"].isin(top)], curve_for, CACHE))
     last_dates = sorted(r["date"].unique())[-20:]
     out = {"entities": {}, "trades_used": int(len(r)),
            "share_resolved_from_cash": round(float((r["source"] == "cash, resolved").mean()), 3) if len(r) else 0.0}
@@ -114,11 +181,19 @@ def analyse(t: pd.DataFrame, curve_for) -> dict:
         ts = recent.groupby("b")["spread"].agg(["median", "count"])
         e = {"sector": g["sector"].iloc[0], "names_seen": sorted(g["name_raw"].astype(str).unique())[:3],
              "trades": int(len(g)), "days_with_5y": int(len(five)),
-             "spread_5y_latest_bp": round(float(five.iloc[-1]), 1) if len(five) else None,
+             "spread_5y_latest_bp": round(float(five.iloc[-5:].median()), 1) if len(five) else None,
+             "latest_5y_date": five.index[-1] if len(five) else None,
              "spread_5y_range_bp": [round(float(five.quantile(0.1)), 1), round(float(five.quantile(0.9)), 1)] if len(five) >= 5 else None,
              "term_structure_bp": {int(b): round(float(v), 1) for b, v in ts["median"].items()},
              "term_structure_trades": {int(b): int(v) for b, v in ts["count"].items()}}
-        if len(ts) >= 3:
+        # do quoted and cash-implied prints agree? (they should, up to bid/offer and timing)
+        rec5 = g[g["date"].isin(last_dates) & g["years"].between(3, 7)]
+        qm = rec5.loc[rec5["source"] == "quoted", "spread"].median()
+        cm = rec5.loc[rec5["source"] != "quoted", "spread"].median()
+        if np.isfinite(qm) and np.isfinite(cm):
+            e["quoted_vs_cash_ratio"] = round(float(qm / cm), 2)
+            e["consistent"] = bool(abs(np.log(qm / cm)) < np.log(1.25))
+        if len(ts) >= 3 and e.get("consistent", True):
             td = date.fromisoformat(last_dates[-1])
             yc = curve_for(td)
             from creditengine import dates as D
@@ -129,6 +204,7 @@ def analyse(t: pd.DataFrame, curve_for) -> dict:
                 e["hazards"] = [round(float(h), 5) for h in hc.hazards()]
             except Exception as ex:  # noqa: BLE001  (an inverted, non-bootstrappable curve)
                 e["bootstrap_error"] = str(ex)[:80]
+        e["enough_data"] = bool(len(g) >= MIN_TRADES)
         out["entities"][ent] = e
         out.setdefault("_five_series", {})[ent] = {d: round(float(v), 2) for d, v in five.items()}
     return out
@@ -138,7 +214,8 @@ def chart(res: dict) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    ents = sorted(((k, v) for k, v in res["entities"].items() if len(v["term_structure_bp"]) >= 3),
+    ents = sorted(((k, v) for k, v in res["entities"].items()
+                   if len(v["term_structure_bp"]) >= 3 and v.get("consistent", True) and v["trades"] >= MIN_TRADES),
                   key=lambda kv: -kv[1]["trades"])[:8]
     fig, ax = plt.subplots(1, 2, figsize=(13, 4.6))
     cmap = plt.get_cmap("tab10")
