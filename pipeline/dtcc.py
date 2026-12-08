@@ -210,6 +210,55 @@ def store_trades(rec: pd.DataFrame, trade_date: date) -> None:
     rec.sort_values(["date", "ts"]).to_csv(f, index=False, compression="gzip")
 
 
+# ------------------------------------------ single-name CDS (SEC tape) ----
+
+def norm_name(s: str) -> str:
+    """Normalise a reference-entity name: 'Alphabet Inc.' and 'ALPHABET INC' -> 'ALPHABET'."""
+    import re
+    s = str(s).upper().replace(";", " ").replace(",", " ")
+    s = re.sub(r"[^A-Z0-9 &]", " ", s)
+    s = re.sub(r"\b(INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LLC|LTD|PLC|SA|AG|NV|THE|GROUP|HOLDINGS)\b", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def sn_records(raw: pd.DataFrame, trade_date: date) -> pd.DataFrame:
+    """Compact records of USD single-name CDS trades at standard coupons (100/500bp).
+
+    Keeps the quoted spread where the tape gives one, and the unsigned cash at
+    settlement otherwise (its sign is resolved later against quoted trades on
+    the same name). Rows without a usable entity name (ISIN-only, baskets) are dropped.
+    """
+    df = clean(raw)
+    x = df[df["UPI FISN"].astype(str).str.contains(r"CDS (?:Corp|Sov) SN", regex=True)
+           & (df["Notional currency-Leg 1"] == "USD") & (df["notional"] > 0)].copy()
+    x = x[x["coupon"].round(4).isin([0.01, 0.05])]
+    name = x["Underlying Asset Name"].astype(str)
+    x = x[name.notna() & ~name.str.fullmatch(r"(nan|[A-Z]{2}[A-Z0-9]{9}\d|Basket.*|No name obtainable)", case=False)]
+    x["entity"] = x["Underlying Asset Name"].map(norm_name)
+    x = x[x["entity"].str.len() >= 3]
+    sp = np.where(x["notation"] == 3, x["level"] * 1e4, np.where(x["notation"] == 4, x["level"], np.nan))
+    sp = np.where((sp > 1) & (sp < 5000), sp, np.nan)
+    rec = pd.DataFrame({
+        "date": trade_date.isoformat(), "ts": x["ts"].dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "entity": x["entity"], "name_raw": x["Underlying Asset Name"], "sector": np.where(
+            x["UPI FISN"].astype(str).str.contains("Sov"), "sovereign", "corporate"),
+        "maturity": x["Expiration Date"], "coupon_bp": (x["coupon"] * 1e4).round(0).astype(int),
+        "spread_bp": np.round(sp, 3), "cash_frac": (x["cash"] / x["notional"]).round(8),
+        "notional": x["notional"], "capped": x["capped"], "same_day": x["ts"].dt.date == trade_date}).sort_values("ts")
+    return rec[rec["spread_bp"].notna() | rec["cash_frac"].notna()]
+
+
+def store_sn(rec: pd.DataFrame, trade_date: date) -> None:
+    if rec.empty:
+        return
+    SN_DIR.mkdir(parents=True, exist_ok=True)
+    f = SN_DIR / f"{trade_date:%Y-%m}.csv.gz"
+    if f.exists():
+        old = pd.read_csv(f)
+        rec = pd.concat([old[old["date"] != trade_date.isoformat()], rec], ignore_index=True)
+    rec.sort_values(["date", "ts"]).to_csv(f, index=False, compression="gzip")
+
+
 # ------------------------------------------------- SOFR curve from swaps ----
 
 def sofr_par_rates(raw: pd.DataFrame, trade_date: date) -> pd.DataFrame:
@@ -416,6 +465,12 @@ def process(raw: pd.DataFrame, d: date) -> list[dict]:
     return rows
 
 
+SEC_URLS = [
+    "https://pddata.dtcc.com/ppd/api/report/cumulative/sec/SEC_CUMULATIVE_CREDITS_{d}.zip",
+    "https://kgc0418-tdw-data-0.s3.amazonaws.com/sec/eod/SEC_CUMULATIVE_CREDITS_{d}.zip",
+]
+SN_DIR = ROOT / "data" / "sn_trades"
+
 RATES_URLS = [
     "https://pddata.dtcc.com/ppd/api/report/cumulative/cftc/CFTC_CUMULATIVE_RATES_{d}.zip",
     "https://kgc0418-tdw-data-0.s3.amazonaws.com/cftc/eod/CFTC_CUMULATIVE_RATES_{d}.zip",
@@ -499,7 +554,15 @@ def main(argv: list[str]) -> None:
             if d.weekday() < 5 and d.isoformat() not in have:
                 days.append(d)
             d -= timedelta(days=1)
+    only_sec = "--only-sec" in argv
     for d in sorted(days):
+        sb = fetch(d, SEC_URLS)
+        if sb is not None:
+            sn = sn_records(read_report(sb), d)
+            store_sn(sn, d)
+            print(d, "single-name trades:", len(sn))
+        if only_sec:
+            continue
         rb = fetch(d, RATES_URLS)
         if rb is not None:
             sr = sofr_par_rates(read_report(rb), d)
