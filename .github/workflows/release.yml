@@ -21,3 +21,5 @@ jobs:
           python-version: "3.12"
       - run: pip install build && python -m build
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true   # re-pointing an existing tag must not fail the run
