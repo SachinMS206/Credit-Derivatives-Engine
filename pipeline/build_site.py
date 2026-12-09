@@ -72,7 +72,9 @@ def intraday_section() -> str:
         if "prev" in v:
             a.axhline(v["prev"], color=GREY, lw=1, ls="--")
             a.annotate("prior day avg", (t[0], v["prev"]), fontsize=8, color=GREY, va="bottom")
+        a.xaxis.set_major_locator(matplotlib.dates.HourLocator(interval=2, tz=t.tz))
         a.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%H:%M", tz=t.tz))
+        a.set_xlabel("New York time", fontsize=8, color=GREY)
         u = "bp" if v["unit"] == "bp" else ""
         ch = f"{v['change']:+.2f}{u}" if "change" in v else "n/a"
         last_t = pd.Timestamp(v["last_ts"]).tz_convert("America/New_York").strftime("%H:%M ET")
@@ -80,7 +82,7 @@ def intraday_section() -> str:
                  f"<td>{ch}</td><td>{v['low']:.2f}-{v['high']:.2f}</td><td>{v['trades']}</td>"
                  f"<td>${v['notional_mm'] / 1e3:,.1f}bn</td></tr>")
     fig.tight_layout(); fig.savefig(SITE / "cdx_intraday.png", bbox_inches="tight"); plt.close(fig)
-    return (f"<h2>CDX today, trade by trade ({r['date']}, updated {r['asof'][11:16]} UTC)</h2>"
+    return (f"<h2>CDX intraday, trade by trade (session of {r['date']}; checked {r['asof'][11:16]} UTC)</h2>"
             "<p>Real on-the-run CDX trades from DTCC's intraday slice reports, which publish the swap tape in files every ~20 seconds; "
             "the dashboard pulls them every 15 minutes in US hours. Same parser and error/correction handling as the end-of-day report; "
             "the chart shows the notional-weighted level per 15 minutes. Change is against the prior day's DTCC average.</p>"
