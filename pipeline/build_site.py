@@ -310,6 +310,19 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
         ec_html += ("<h2>Counterparty risk: CVA and wrong-way risk</h2><p>CVA on 5y protection bought on a 200bp name, by default "
                     "correlation between dealer and reference entity (Gaussian copula). Semi-analytic lines, Monte Carlo dots.</p>"
                     "<img src='cva.png' alt='CVA by default correlation'>")
+    ssp = ROOT / "research" / "results_swap_spreads.json"
+    if ssp.exists():
+        ss = json.loads(ssp.read_text())
+        lt, md = ss["latest"], ss["median_bp"]
+        cells = "".join(f"<tr><td>{k}</td><td>{lt[k]:+.1f}</td><td>{md[k]:+.1f}</td><td>{ss['range_bp'][k][0]:+.0f} to "
+                        f"{ss['range_bp'][k][1]:+.0f}</td></tr>" for k in ("2y", "5y", "10y", "30y") if lt.get(k) is not None)
+        ec_html += (f"<h2>US swap spreads from the public tape ({ss['period'][0]} to {ss['period'][1]})</h2>"
+                    "<p>SOFR OIS par swap rate (median of the day's DTCC-reported swaps at that tenor, the same rates the "
+                    "engine's discount curve is built from) minus the Treasury constant-maturity yield, as the market quotes it. "
+                    "Negative spreads mean swaps yield less than Treasuries: dealers' balance-sheet cost and heavy Treasury supply. "
+                    "This is the price relative-value funds trade when they buy Treasuries and pay fixed on swaps.</p>"
+                    f"<table><tr><th>Tenor</th><th>Latest (bp)</th><th>Median (bp)</th><th>Range (bp)</th></tr>{cells}</table>"
+                    "<img src='swap_spreads.png' alt='US SOFR swap spreads by tenor'>")
     r = live["ratings_oas_bp"]
     tp = live["treasury_par_pct"]
     gen = datetime.fromisoformat(live["generated"]).strftime("%d %b %Y %H:%M UTC")
@@ -397,7 +410,7 @@ def main() -> None:
         shutil.copy(ROOT / "charts" / "09_trade1.png", SITE / "trade1.png")
     for src, dst in (("10_equity_credit.png", "equity_credit.png"), ("11_cva_wrong_way.png", "cva.png"),
                      ("12_cdx_microstructure.png", "cdx_micro.png"), ("13_cdx_vols.png", "cdx_vols.png"),
-                     ("14_single_name_curves.png", "single_names.png")):
+                     ("14_single_name_curves.png", "single_names.png"), ("15_swap_spreads.png", "swap_spreads.png")):
         if (ROOT / "charts" / src).exists():
             shutil.copy(ROOT / "charts" / src, SITE / dst)
     build_api_docs()
