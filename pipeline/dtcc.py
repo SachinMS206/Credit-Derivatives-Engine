@@ -645,8 +645,14 @@ def prev_close(d: date) -> dict:
 
 def intraday(d: date | None = None) -> dict:
     d = d or datetime.now(timezone.utc).date()
-    raw = fetch_slices(d)
-    res = intraday_levels(raw, d, prev_close(d))
+    listing = json.loads(_get(SLICE_LIST))
+    res = intraday_levels(fetch_slices(d, listing), d, prev_close(d))
+    if not res["indices"]:   # before today's first trade: show the latest session in the listing
+        for back in range(1, 4):
+            e = d - timedelta(days=back)
+            if slice_files(e, listing):
+                res = intraday_levels(fetch_slices(e, listing), e, prev_close(e))
+                break
     res["asof"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     res["source"] = "DTCC SDR intraday slice reports (CFTC CREDITS)"
     INTRADAY_OUT.write_text(json.dumps(res, indent=1))
