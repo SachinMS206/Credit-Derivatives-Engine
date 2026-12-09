@@ -44,6 +44,8 @@ jobs:
         run: python research/cdx_microstructure.py || true
       - name: Single-name CDS curves from the SEC tape
         run: python research/single_name_curves.py || true
+      - name: US swap spreads from DTCC-reported SOFR swaps
+        run: python research/swap_spreads.py || true
       - name: Pre-registered study (first run, or on request)
         if: ${{ hashFiles('data/etf_daily.csv') != '' && (inputs.study || hashFiles('research/results.json') == '') }}
         run: python research/credit_timing.py

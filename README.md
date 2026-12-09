@@ -40,7 +40,7 @@ creditengine/
   sim.py       curve-trade Monte Carlo with P&L attribution; delta-hedged equity-tranche risk grid
   market.py    synthetic CDX-IG-style market snapshot (see "Data" below)
 scripts/run_all.py   reproduces every number and chart below (~6 min)
-tests/               185 tests
+tests/               187 tests
 pipeline/            data fetch (FRED, Tiingo) and dashboard build, run by GitHub Actions
 research/            pre-registration, credit-timing study, hash-chained forward log
 ```
@@ -363,6 +363,16 @@ Single-name CDS are security-based swaps, reported to the SEC, and DTCC publishe
 
 The synthetic single-name example in section 2 is kept because it is reproducible and exercises every risk measure; this section is the same machinery on real names.
 
+## 19. US swap spreads from the public tape
+
+The SOFR curve the engine discounts on is built each day from DTCC-reported USD SOFR OIS swaps. Set against Treasury yields, the same rates give the swap spread: the SOFR par swap rate minus the Treasury constant-maturity yield at the same tenor, quoted as the market quotes it (the two rates simply subtracted). [`research/swap_spreads.py`](research/swap_spreads.py) builds the daily series for 2y, 5y, 10y and 30y, dropping any tenor-day with fewer than 5 reported swaps.
+
+* **Result (December 2025 to December 2026, 237 days).** Spreads are negative across the curve and most negative at the long end: medians of -16bp (2y), -29bp (5y), -41bp (10y) and -72bp (30y). They widened sharply in March 2026, the 30y going from about -63bp in late January to -81bp, when leveraged Treasury trades were reported to be unwinding, and have since retraced to about -64bp.
+* **Why it matters.** Negative spreads reflect dealers' balance-sheet cost of holding Treasuries and heavy supply. Relative-value funds trade them by buying Treasuries and paying fixed on swaps, the trade that was forced to unwind in April 2025.
+* **Caveat.** The swap rate is the median of the day's reported trades, while the Treasury yield is an end-of-day fixing, so day-to-day moves are noisy (standard deviation 2.5 to 5bp a day); the chart shows a 5-day median. Levels and trends are the robust part.
+
+![Swap spreads](charts/15_swap_spreads.png)
+
 ## Data
 
 Sections 6–11 and 15–18 use real data: FRED, Tiingo, the Gilchrist-Zakrajsek spread (Federal Reserve) and the DTCC public swap tape. The CDX constituents' own curves are not on any free source (the tape has single names for the most-traded entities only, section 18), so the index, tranche and simulation examples in sections 2–5 run on a **seeded synthetic market**, labelled as such:
@@ -377,7 +387,7 @@ Every function takes real quotes in the same format. The ISDA validation above u
 
 ```bash
 pip install -e ".[test]"
-pytest -q                      # 185 tests, ~1 min
+pytest -q                      # 187 tests, ~1 min
 python scripts/run_all.py      # every number and chart above, ~6 min
 ```
 
