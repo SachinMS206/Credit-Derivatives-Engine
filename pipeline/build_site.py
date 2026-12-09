@@ -230,7 +230,7 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
             rows_ += (f"<tr><td>{lab}</td><td>{r_['maturity']}</td><td>{lvl}</td><td>{rng}</td><td>{int(r_['trades'])}</td>"
                       f"<td>${r_['notional_mm'] / 1e3:,.1f}bn</td><td>{chk}</td></tr>")
         hist = cd.pivot(index="date", columns="index", values="spread_bp").dropna()
-        cdx_html = (f"<h2>Real CDX trades (DTCC public tape, {last_d})</h2><p>Every on-the-run CDX trade reported to the DTCC swap "
+        cdx_html += (f"<h2>Real CDX trades (DTCC public tape, {last_d})</h2><p>Every on-the-run CDX trade reported to the DTCC swap "
                     "data repository that day, notional-weighted. HY trades in price and is converted to a quoted spread through the "
                     "ISDA engine. The last column is the engine checked against the market: the median gap between the settlement "
                     "cash the engine computes from each trade's level and the cash actually reported (bp of notional; discounting on the SOFR curve "
