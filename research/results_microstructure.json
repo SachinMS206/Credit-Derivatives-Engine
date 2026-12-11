@@ -1,15 +1,15 @@
 {
  "period": [
   "2025-12-09",
-  "2026-12-09"
+  "2026-12-10"
  ],
- "report_days": 252,
- "trades": 197417,
+ "report_days": 253,
+ "trades": 198430,
  "liquidity": {
   "CDX.NA.HY": {
-   "days": 251,
-   "median_daily_trades": 327.0,
-   "median_daily_notional_bn": 6.95,
+   "days": 252,
+   "median_daily_trades": 327.5,
+   "median_daily_notional_bn": 7.05,
    "trade_size_mm": {
     "p10": 3.0,
     "median": 15.0,
@@ -27,35 +27,35 @@
     "11": 12.4,
     "12": 9.3,
     "13": 8.4,
-    "14": 8.2,
+    "14": 8.3,
     "15": 10.4,
     "16": 4.2,
     "17": 0.1
    }
   },
   "CDX.NA.IG": {
-   "days": 252,
-   "median_daily_trades": 320.5,
-   "median_daily_notional_bn": 28.47,
+   "days": 253,
+   "median_daily_trades": 321.0,
+   "median_daily_notional_bn": 28.53,
    "trade_size_mm": {
     "p10": 10.0,
     "median": 50.0,
     "p90": 250.0
    },
    "share_capped_trades": 0.122,
-   "share_block_trades": 0.168,
+   "share_block_trades": 0.169,
    "share_notional_8am_12pm_NY": 0.529,
    "volume_by_NY_hour_pct": {
     "3": 0.0,
     "4": 0.0,
     "5": 0.0,
     "6": 0.0,
-    "7": 6.8,
+    "7": 6.7,
     "8": 10.5,
     "9": 14.3,
     "10": 15.5,
     "11": 12.6,
-    "12": 8.6,
+    "12": 8.5,
     "13": 7.9,
     "14": 9.0,
     "15": 10.3,
@@ -549,27 +549,27 @@
   }
  ],
  "options": {
-  "trades_with_implied_vol": 3519,
-  "days": 248,
+  "trades_with_implied_vol": 3543,
+  "days": 249,
   "CDX.NA.HY": {
    "atm_vol_median": 0.303,
-   "atm_vol_latest": 0.332,
+   "atm_vol_latest": 0.897,
    "atm_vol_range": [
     0.23,
-    0.448
+    0.46
    ],
-   "atm_vol_days": 154,
-   "skew_vol_per_unit_moneyness": 0.511,
+   "atm_vol_days": 155,
+   "skew_vol_per_unit_moneyness": 0.508,
    "share_payers": 0.82
   },
   "CDX.NA.IG": {
    "atm_vol_median": 0.346,
-   "atm_vol_latest": 0.359,
+   "atm_vol_latest": 0.328,
    "atm_vol_range": [
-    0.284,
-    0.459
+    0.285,
+    0.458
    ],
-   "atm_vol_days": 98,
+   "atm_vol_days": 99,
    "skew_vol_per_unit_moneyness": 0.355,
    "share_payers": 0.785
   }
