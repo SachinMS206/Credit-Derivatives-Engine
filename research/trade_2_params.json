@@ -1,0 +1,15 @@
+{
+  "params": {
+    "registered": "2026-12-15",
+    "entry_on_or_after": "2026-12-16",
+    "short_10y_notional": 10000000,
+    "target_offset_bp": 25.0,
+    "stop_offset_bp": 12.0,
+    "void_above_bp": 40.0,
+    "time_stop_trading_days": 60,
+    "financing": "SOFR",
+    "legs": "long 2y par, short 10y par, DV01-neutral at entry",
+    "yield_source": "US Treasury par yields via FRED DGS2, DGS10; SOFR"
+  },
+  "sha256": "5b10af882d0481d71037a5f9452a748c9a45c15e9b8e456634f1e5690b9bec52"
+}

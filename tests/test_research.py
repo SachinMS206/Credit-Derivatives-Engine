@@ -138,3 +138,25 @@ def test_study3_runs_without_lookahead(fake_data, monkeypatch):
     # publication lag: the weekly series can only change 6 business days after a Friday observation
     first_change = m["S10"].dropna().index[0]
     assert first_change.weekday() != 4 or first_change > idx[0]
+
+
+def test_trades_2_3_params_match_registered_hash():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("t23", Path(__file__).resolve().parents[1] / "research" / "trades_2_3.py")
+    t23 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(t23)
+    for n in (2, 3):
+        p, sha = t23.load_params(n)
+        assert t23.canonical_hash(p) == sha
+        assert p["registered"] == "2026-12-15" and p["entry_on_or_after"] == "2026-12-16"
+
+
+def test_bond_price_continuous_across_coupon_dates():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("t23", Path(__file__).resolve().parents[1] / "research" / "trades_2_3.py")
+    t23 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(t23)
+    assert abs(t23.bond_price(0.05, 0.05, 2.0) - 100) < 1e-6
+    for yrs in (1.999, 2.001, 9.5001, 9.4999):
+        assert abs(t23.bond_price(0.05, 0.05, yrs) - 100) < 0.01
+    assert 0.075 < t23.dv01(0.049, 0.049, 10) < 0.085  # ~7.8c per 100 per bp

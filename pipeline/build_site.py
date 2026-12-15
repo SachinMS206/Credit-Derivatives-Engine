@@ -210,6 +210,53 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                     f"<td>${t['net_carry_usd_per_year']:,}</td><td><b>${t['pnl_usd']:,}</b> ({t['last_mark']})</td></tr></table>"
                     "<img src='trade1.png' alt='Trade 1 residual and P&L'>")
         trade_html = "<h2>Trade 1: CDX HY vs IG compression (live paper trade)</h2>" + intro + body
+        if t["status"] == "OPEN" and t.get("pnl_usd", 0) < 0 and "series" in t:
+            s0, s1 = t["series"][0], t["series"][-1]
+            trade_html += (f"<p><b>Why it is under water.</b> Since entry HY OAS has moved {s1['hy_bp'] - s0['hy_bp']:+.0f}bp and IG "
+                           f"{s1['ig_bp'] - s0['ig_bp']:+.0f}bp, so HY widened by more than its 3.67 beta and the residual X rose from "
+                           f"{s0['X_bp']:+.1f} to {s1['X_bp']:+.1f}bp. That is the first risk listed in the pre-registration "
+                           "(renewed stress, with HY-IG beta rising in a sell-off). The rules are unchanged: the trade runs until it hits "
+                           f"its target ({t['target_X_bp']:+.1f}bp), its stop ({t['stop_X_bp']:+.1f}bp) or the 60-day time stop.</p>")
+    rec_rows, closed, wins = "", 0, 0
+    for n, label in ((1, "CDX HY vs IG compression"), (2, "2s10s Treasury steepener"), (3, "Single-B vs BB decompression")):
+        jp = ROOT / "research" / f"trade_{n}.json"
+        if not jp.exists():
+            continue
+        r_ = json.loads(jp.read_text())
+        stt = {"OPEN": "Open", "CLOSED": f"Closed ({r_.get('exit_reason')})", "AWAITING_ENTRY": "Awaiting entry", "VOID": "Void"}[r_["status"]]
+        pnl = (("−" if r_["pnl_usd"] < 0 else "") + f"${abs(r_['pnl_usd']):,}") if "pnl_usd" in r_ else "–"
+        if r_["status"] == "CLOSED":
+            closed += 1
+            wins += r_["pnl_usd"] > 0
+        rec_rows += (f"<tr><td>{n}</td><td><a href='{REPO}/blob/main/research/TRADE_{n}.md'>{label}</a></td><td>{r_['params']['registered']}</td>"
+                     f"<td>{r_.get('entry_date', '–')}</td><td>{stt}</td><td>{pnl}</td><td class=h>{r_['params_sha256'][:12]}…</td></tr>")
+    if rec_rows:
+        hit = f"{wins}/{closed} closed trades profitable" if closed else "no trade has closed yet"
+        trade_html = ("<h2>Pre-registered trade record</h2><p>Every trade's rules are written, hashed and committed before its entry "
+                      "observation exists, and every trade stays on this page whether it wins or loses. Hit rate: <b>" + hit + "</b>.</p>"
+                      "<table><tr><th>#</th><th>Trade</th><th>Registered</th><th>Entry</th><th>Status</th><th>P&L (incl. carry)</th>"
+                      "<th>Rules hash</th></tr>" + rec_rows + "</table>" + trade_html)
+    for n, img, key, unit in ((2, "trade2.png", "spread", "2s10s"), (3, "trade3.png", "Y", "Y = B − 1.33 × BB")):
+        jp = ROOT / "research" / f"trade_{n}.json"
+        if not jp.exists():
+            continue
+        r_ = json.loads(jp.read_text())
+        title = r_["trade"].split(": ", 1)[1]
+        lat = r_.get(f"latest_{key}_bp")
+        if r_["status"] == "AWAITING_ENTRY":
+            body = (f"<p><b>Awaiting entry</b>: enters at the first observation dated on or after {r_['params']['entry_on_or_after']}. "
+                    f"Latest {unit} = <b>{lat:+.1f}bp</b> ({r_['latest_date']}).</p>")
+        elif r_["status"] == "VOID":
+            body = f"<p><b>Void</b>: the entry level ({r_.get('entry_' + key + '_bp')}bp on {r_['entry_date']}) failed the registered entry test.</p>"
+        else:
+            stt = "Open" if r_["status"] == "OPEN" else f"Closed ({r_['exit_reason']})"
+            body = (f"<table><tr><th>Status</th><th>Entry</th><th>{unit} entry / now (bp)</th><th>Target / stop (bp)</th><th>P&L (incl. carry)</th></tr>"
+                    f"<tr><td>{stt}</td><td>{r_['entry_date']}</td><td>{r_['entry_' + key + '_bp']:+.1f} / {r_['series'][-1][key + '_bp']:+.1f}</td>"
+                    f"<td>{r_['target_bp']:+.1f} / {r_['stop_bp']:+.1f}</td><td><b>${r_['pnl_usd']:,}</b> ({r_['last_mark']})</td></tr></table>"
+                    f"<img src='{img}' alt='Trade {n} chart'>")
+        trade_html += (f"<h2>Trade {n}: {title} (live paper trade)</h2><p><a href='{REPO}/blob/main/research/TRADE_{n}.md'>Pre-registered</a> "
+                       f"on {r_['params']['registered']}; rules hashed (<span class=h>{r_['params_sha256'][:16]}…</span>). Paper trade on proxies, "
+                       "so P&L is illustrative.</p>" + body)
     cdx_html = intraday_section()
     cdxp = ROOT / "data" / "cdx_daily.csv"
     if cdxp.exists():
@@ -408,6 +455,9 @@ def main() -> None:
         shutil.copy(ROOT / "charts" / "06_credit_timing.png", SITE / "credit_timing.png")
     if (ROOT / "charts" / "09_trade1.png").exists():
         shutil.copy(ROOT / "charts" / "09_trade1.png", SITE / "trade1.png")
+    for src, dst in (("16_trade2.png", "trade2.png"), ("17_trade3.png", "trade3.png")):
+        if (ROOT / "charts" / src).exists():
+            shutil.copy(ROOT / "charts" / src, SITE / dst)
     for src, dst in (("10_equity_credit.png", "equity_credit.png"), ("11_cva_wrong_way.png", "cva.png"),
                      ("12_cdx_microstructure.png", "cdx_micro.png"), ("13_cdx_vols.png", "cdx_vols.png"),
                      ("14_single_name_curves.png", "single_names.png"), ("15_swap_spreads.png", "swap_spreads.png")):

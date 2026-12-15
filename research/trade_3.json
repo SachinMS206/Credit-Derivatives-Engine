@@ -1,0 +1,19 @@
+{
+  "trade": "Trade 3: single-B vs BB high-yield decompression",
+  "params_sha256": "669254cc0140cefa81a5f7733440bf88964debd953bb0ef8a7195953e56889f5",
+  "params": {
+    "registered": "2026-12-15",
+    "entry_on_or_after": "2026-12-16",
+    "beta": 1.33,
+    "b_notional": 10000000,
+    "spread_duration_years": 3.5,
+    "target_offset_bp": 30.0,
+    "stop_offset_bp": 15.0,
+    "void_below_Y_bp": 85.0,
+    "time_stop_trading_days": 60,
+    "b_side": "short risk (buy protection)",
+    "bb_side": "long risk, notional = beta x B notional",
+    "spread_source": "ICE BofA US HY B and BB OAS (FRED BAMLH0A2HYB, BAMLH0A1HYBB) as proxies"
+  },
+  "status": "AWAITING_ENTRY"
+}
