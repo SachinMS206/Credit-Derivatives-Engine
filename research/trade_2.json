@@ -13,7 +13,7 @@
     "legs": "long 2y par, short 10y par, DV01-neutral at entry",
     "yield_source": "US Treasury par yields via FRED DGS2, DGS10; SOFR"
   },
-  "latest_date": "2026-12-14",
-  "latest_spread_bp": 14.0,
+  "latest_date": "2026-12-15",
+  "latest_spread_bp": 17.0,
   "status": "AWAITING_ENTRY"
 }

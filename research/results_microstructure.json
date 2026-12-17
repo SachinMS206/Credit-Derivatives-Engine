@@ -1,15 +1,15 @@
 {
  "period": [
   "2025-12-09",
-  "2026-12-15"
+  "2026-12-16"
  ],
- "report_days": 256,
- "trades": 200545,
+ "report_days": 257,
+ "trades": 201472,
  "liquidity": {
   "CDX.NA.HY": {
-   "days": 255,
+   "days": 256,
    "median_daily_trades": 328.0,
-   "median_daily_notional_bn": 7.08,
+   "median_daily_notional_bn": 7.12,
    "trade_size_mm": {
     "p10": 3.0,
     "median": 15.0,
@@ -34,9 +34,9 @@
    }
   },
   "CDX.NA.IG": {
-   "days": 256,
-   "median_daily_trades": 321.5,
-   "median_daily_notional_bn": 28.47,
+   "days": 257,
+   "median_daily_trades": 322.0,
+   "median_daily_notional_bn": 28.53,
    "trade_size_mm": {
     "p10": 10.0,
     "median": 50.0,
@@ -51,12 +51,12 @@
     "5": 0.0,
     "6": 0.0,
     "7": 6.7,
-    "8": 10.5,
-    "9": 14.3,
+    "8": 10.4,
+    "9": 14.2,
     "10": 15.5,
     "11": 12.7,
     "12": 8.5,
-    "13": 7.9,
+    "13": 8.0,
     "14": 9.0,
     "15": 10.3,
     "16": 4.5,
@@ -549,8 +549,8 @@
   }
  ],
  "options": {
-  "trades_with_implied_vol": 3584,
-  "days": 252,
+  "trades_with_implied_vol": 3595,
+  "days": 253,
   "CDX.NA.HY": {
    "atm_vol_median": 0.304,
    "atm_vol_latest": 0.318,
@@ -559,8 +559,8 @@
     0.47
    ],
    "atm_vol_days": 158,
-   "skew_vol_per_unit_moneyness": 0.504,
-   "share_payers": 0.816
+   "skew_vol_per_unit_moneyness": 0.503,
+   "share_payers": 0.817
   },
   "CDX.NA.IG": {
    "atm_vol_median": 0.346,
