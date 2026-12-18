@@ -15,5 +15,19 @@
     "bb_side": "long risk, notional = beta x B notional",
     "spread_source": "ICE BofA US HY B and BB OAS (FRED BAMLH0A2HYB, BAMLH0A1HYBB) as proxies"
   },
-  "status": "AWAITING_ENTRY"
+  "status": "OPEN",
+  "exit_reason": null,
+  "entry_date": "2026-12-16",
+  "b_notional": 10000000,
+  "bb_notional": 13300000,
+  "pnl_per_bp_usd": 3500,
+  "pnl_usd": 0,
+  "last_mark": "2026-12-16",
+  "days_held": 0,
+  "series": [
+    {
+      "date": "2026-12-16",
+      "pnl": 0
+    }
+  ]
 }
