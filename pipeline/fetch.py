@@ -1,7 +1,7 @@
 """Download market data used by the live layer and the alpha research.
 
 Sources (all free):
-* FRED (no key): Treasury constant-maturity yields, SOFR, ICE BofA IG/HY
+* FRED (official API with FRED_API_KEY; falls back to the keyless CSV link): Treasury constant-maturity yields, SOFR, ICE BofA IG/HY
   option-adjusted spreads and yields (FRED keeps the last 3 years), Moody's
   Aaa/Baa yields (long history), VIX.
 * Tiingo (TIINGO_TOKEN): daily adjusted prices for credit, Treasury and
@@ -56,17 +56,29 @@ def _get(url: str, retries: int = 4) -> bytes:
         except Exception as e:  # noqa: BLE001
             if k == retries - 1:
                 raise
-            print(f"retry {url[:60]}... ({e})", flush=True)
+            print(f"retry {url.split('api_key=')[0][:60]}... ({e})", flush=True)
             time.sleep(5 * (k + 1))
     raise RuntimeError("unreachable")
+
+
+def _fred_obs(sid: str) -> dict[str, float]:
+    """One FRED series as {date: value}. Uses the official API when FRED_API_KEY is set
+    (FRED started refusing the keyless CSV link from GitHub's runners in Dec 2026)."""
+    key = os.environ.get("FRED_API_KEY", "").strip()
+    if key:
+        url = ("https://api.stlouisfed.org/fred/series/observations"
+               f"?series_id={sid}&file_type=json&api_key={key}")
+        obs = json.loads(_get(url))["observations"]
+        return {o["date"]: float(o["value"]) for o in obs if o["value"] not in (".", "")}
+    raw = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}").decode()
+    rows = list(csv.reader(io.StringIO(raw)))[1:]
+    return {d: float(v) for d, v in rows if v not in (".", "")}
 
 
 def fetch_fred() -> None:
     cols: dict[str, dict[str, float]] = {}
     for sid, name in FRED.items():
-        raw = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}").decode()
-        rows = list(csv.reader(io.StringIO(raw)))[1:]
-        cols[name] = {d: float(v) for d, v in rows if v not in (".", "")}
+        cols[name] = _fred_obs(sid)
         print(f"FRED {sid}: {len(cols[name])} obs, last {max(cols[name]) if cols[name] else '-'}", flush=True)
     dates = sorted(set().union(*[c.keys() for c in cols.values()]))
     with open(DATA / "fred.csv", "w", newline="") as f:
@@ -80,9 +92,7 @@ def fetch_fred_extra() -> None:
     """Study 3 signal inputs (raw FRED ids as column names) and the Gilchrist-Zakrajsek EBP."""
     cols: dict[str, dict[str, float]] = {}
     for sid in FRED_EXTRA:
-        raw = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}").decode()
-        rows = list(csv.reader(io.StringIO(raw)))[1:]
-        cols[sid] = {d: float(v) for d, v in rows if v not in (".", "")}
+        cols[sid] = _fred_obs(sid)
         print(f"FRED {sid}: {len(cols[sid])} obs", flush=True)
     dates = sorted(set().union(*[c.keys() for c in cols.values()]))
     with open(DATA / "fred_extra.csv", "w", newline="") as f:

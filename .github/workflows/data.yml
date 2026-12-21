@@ -37,6 +37,7 @@ jobs:
       - name: Fetch FRED + Tiingo history
         env:
           TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python pipeline/fetch.py daily
       - name: Real CDX trades from the DTCC public tape
         run: python pipeline/dtcc.py fetch || echo "DTCC fetch failed; keeping previous data"
