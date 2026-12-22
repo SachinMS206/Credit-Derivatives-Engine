@@ -1,0 +1,181 @@
+{
+ "rows": [
+  {
+   "month": "2025-12",
+   "issuer": "ORACLE",
+   "cds_bp": 154,
+   "cds_trades": 24,
+   "bond_bp": 121,
+   "bonds": 8,
+   "basis_bp": 33
+  },
+  {
+   "month": "2026-01",
+   "issuer": "ORACLE",
+   "cds_bp": 157,
+   "cds_trades": 58,
+   "bond_bp": 145,
+   "bonds": 8,
+   "basis_bp": 12
+  },
+  {
+   "month": "2026-02",
+   "issuer": "ORACLE",
+   "cds_bp": 163,
+   "cds_trades": 25,
+   "bond_bp": 157,
+   "bonds": 9,
+   "basis_bp": 6
+  },
+  {
+   "month": "2026-02",
+   "issuer": "BROADCOM",
+   "cds_bp": 35,
+   "cds_trades": 3,
+   "bond_bp": 86,
+   "bonds": 13,
+   "basis_bp": -51
+  },
+  {
+   "month": "2026-03",
+   "issuer": "ORACLE",
+   "cds_bp": 175,
+   "cds_trades": 91,
+   "bond_bp": 178,
+   "bonds": 9,
+   "basis_bp": -3
+  },
+  {
+   "month": "2026-03",
+   "issuer": "BROADCOM",
+   "cds_bp": 62,
+   "cds_trades": 6,
+   "bond_bp": 91,
+   "bonds": 13,
+   "basis_bp": -29
+  },
+  {
+   "month": "2026-03",
+   "issuer": "AMAZON",
+   "cds_bp": 54,
+   "cds_trades": 22,
+   "bond_bp": 74,
+   "bonds": 5,
+   "basis_bp": -20
+  },
+  {
+   "month": "2026-04",
+   "issuer": "ORACLE",
+   "cds_bp": 166,
+   "cds_trades": 43,
+   "bond_bp": 160,
+   "bonds": 9,
+   "basis_bp": 6
+  },
+  {
+   "month": "2026-04",
+   "issuer": "AMAZON",
+   "cds_bp": 54,
+   "cds_trades": 7,
+   "bond_bp": 69,
+   "bonds": 5,
+   "basis_bp": -15
+  },
+  {
+   "month": "2026-05",
+   "issuer": "ORACLE",
+   "cds_bp": 163,
+   "cds_trades": 21,
+   "bond_bp": 143,
+   "bonds": 9,
+   "basis_bp": 20
+  },
+  {
+   "month": "2026-05",
+   "issuer": "BROADCOM",
+   "cds_bp": 44,
+   "cds_trades": 9,
+   "bond_bp": 72,
+   "bonds": 14,
+   "basis_bp": -28
+  },
+  {
+   "month": "2026-05",
+   "issuer": "AMAZON",
+   "cds_bp": 53,
+   "cds_trades": 4,
+   "bond_bp": 59,
+   "bonds": 5,
+   "basis_bp": -6
+  },
+  {
+   "month": "2026-06",
+   "issuer": "ORACLE",
+   "cds_bp": 162,
+   "cds_trades": 36,
+   "bond_bp": 153,
+   "bonds": 9,
+   "basis_bp": 9
+  },
+  {
+   "month": "2026-06",
+   "issuer": "BROADCOM",
+   "cds_bp": 61,
+   "cds_trades": 34,
+   "bond_bp": 82,
+   "bonds": 14,
+   "basis_bp": -21
+  },
+  {
+   "month": "2026-06",
+   "issuer": "AMAZON",
+   "cds_bp": 55,
+   "cds_trades": 22,
+   "bond_bp": 71,
+   "bonds": 5,
+   "basis_bp": -16
+  },
+  {
+   "month": "2026-07",
+   "issuer": "ORACLE",
+   "cds_bp": 210,
+   "cds_trades": 62,
+   "bond_bp": 186,
+   "bonds": 9,
+   "basis_bp": 23
+  },
+  {
+   "month": "2026-07",
+   "issuer": "BROADCOM",
+   "cds_bp": 89,
+   "cds_trades": 49,
+   "bond_bp": 100,
+   "bonds": 15,
+   "basis_bp": -11
+  },
+  {
+   "month": "2026-07",
+   "issuer": "AMAZON",
+   "cds_bp": 62,
+   "cds_trades": 28,
+   "bond_bp": 79,
+   "bonds": 6,
+   "basis_bp": -17
+  },
+  {
+   "month": "2026-07",
+   "issuer": "ALPHABET",
+   "cds_bp": 62,
+   "cds_trades": 50,
+   "bond_bp": 66,
+   "bonds": 4,
+   "basis_bp": -4
+  }
+ ],
+ "positive_months": {
+  "ALPHABET": "0 of 1",
+  "AMAZON": "0 of 5",
+  "BROADCOM": "0 of 5",
+  "ORACLE": "7 of 8"
+ }
+}

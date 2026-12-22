@@ -373,6 +373,27 @@ The SOFR curve the engine discounts on is built each day from DTCC-reported USD 
 
 ![Swap spreads](charts/15_swap_spreads.png)
 
+## 20. Bonds against CDS for the big AI borrowers
+
+Do the bond and CDS markets agree on the credit risk of companies borrowing heavily for AI? `research/bond_cds_basis.py`
+compares 5-year CDS from real trades with the spread on similar-maturity bonds, using funds' month-end valuations
+from SEC Form N-PORT (December 2025 to July 2026).
+
+| July 2026 | 5y CDS (bp) | Bond spread (bp) | CDS minus bonds | Months CDS was higher |
+|---|---|---|---|---|
+| Oracle | 210 | 186 | +23 | 7 of 8 |
+| Broadcom | 89 | 100 | -11 | 0 of 5 |
+| Amazon | 62 | 79 | -17 | 0 of 5 |
+| Alphabet | 62 | 66 | -4 | 0 of 1 |
+
+Oracle is the only one where protection cost more than the bonds implied. One possible reason is that its CDS is
+used as a general hedge against AI spending, but this data can't prove that.
+
+Limits: bond prices are fund valuations, not trades. CDS is a 15-day median and bonds are month-end, so fast moves
+distort the gap. There is no adjustment for funding or liquidity, months with fewer than three CDS trades are
+dropped, and CoreWeave is missing because its CDS trades can only
+be resolved from October 2026, after the bond data ends. It is a measurement, not a tested trade.
+
 ## Data
 
 Sections 6–11 and 15–18 use real data: FRED, Tiingo, the Gilchrist-Zakrajsek spread (Federal Reserve) and the DTCC public swap tape. The CDX constituents' own curves are not on any free source (the tape has single names for the most-traded entities only, section 18), so the index, tranche and simulation examples in sections 2–5 run on a **seeded synthetic market**, labelled as such:
