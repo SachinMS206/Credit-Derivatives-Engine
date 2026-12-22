@@ -22,8 +22,8 @@ jobs:
       - run: python pipeline/dtcc.py sample ${{ inputs.kind }} ${{ inputs.date }}
       - name: Commit samples
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "SachinMS206"
+          git config user.email "317124550+SachinMS206@users.noreply.github.com"
           git add tests/fixtures
           git diff --cached --quiet || git commit -m "fixtures: DTCC ${{ inputs.kind }} sample (${{ inputs.date }})"
           git pull --rebase && git push
