@@ -1,4 +1,4 @@
-"""Reproduce every number and chart in the README.
+"""Reproduce every number and chart in the README and the model sections of DETAILS.md.
 
     python scripts/run_all.py            # full run (~10 minutes, mostly the curve-trade Monte Carlo)
     python scripts/run_all.py --quick    # fewer Monte Carlo paths
