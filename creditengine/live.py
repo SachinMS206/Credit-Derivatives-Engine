@@ -1,30 +1,29 @@
-"""Live market layer: real curves and spreads into the ISDA engine.
+"""Live market layer: real curves and traded CDX levels into the ISDA engine.
 
 Inputs (``data/``, refreshed by GitHub Actions):
-* ``fred.csv``: Treasury par yields, SOFR, ICE BofA IG/HY option-adjusted
-  spreads, VIX.
-* ``etf_daily.csv`` and ``live_quotes.json``: credit and Treasury ETF prices
-  (Tiingo), used to nowcast today's spread move intraday.
+* ``fred.csv``: Treasury par yields and SOFR.
+* ``sofr_curve.csv``: SOFR swap rates from trades reported to DTCC.
+* ``cdx_daily.csv``: the notional-weighted level at which on-the-run 5y CDX IG and
+  HY traded each day, from the DTCC public tape.
+* ``cdx_intraday.json``: today's trades so far, when the live workflow has run.
+* ``nowcast.json``: how CDX moves with credit and Treasury ETFs. Fitted on private
+  price data; only the fitted numbers are stored.
 
-What is and is not a CDS quote. ICE OAS is a *cash bond* spread. There is
-no free CDX feed, so the live "index contract" here is a hypothetical 5y
-CDS whose quoted spread equals the ICE index OAS. It shows the engine
-pricing off live inputs (upfront at standard coupons, CS01, jump-to-default,
-options); it is not a dealer CDX quote.
+Index contracts are priced at the last level CDX actually traded.
 """
 from __future__ import annotations
 
 import csv
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
 
 from . import dates as D
-from .cds import CDS, flat_hazard_from_spread, quoted_spread_to_upfront, value
+from .cds import CDS, flat_hazard_from_spread, quoted_spread_to_upfront, upfront_to_quoted_spread, value
 from .curves import CurveInstruments, Deposit, DiscountCurve, HazardCurve, Swap, bootstrap_discount_curve
 from .index import IndexOption, pedersen
 
@@ -34,6 +33,12 @@ DATA = ROOT / "data"
 UST_COLS = [("ust_1m", 1, "dep"), ("ust_3m", 3, "dep"), ("ust_6m", 6, "dep"), ("ust_1y", 12, "dep"),
             ("ust_2y", 2, "swap"), ("ust_3y", 3, "swap"), ("ust_5y", 5, "swap"), ("ust_7y", 7, "swap"),
             ("ust_10y", 10, "swap"), ("ust_20y", 20, "swap"), ("ust_30y", 30, "swap")]
+
+
+def market_file(name: str) -> Path:
+    """The full private file when it is here (data/private/, never committed), else the shared one."""
+    private = DATA / "private" / name
+    return private if private.exists() else DATA / name
 
 
 def load_csv(path: Path) -> tuple[list[date], dict[str, np.ndarray]]:
@@ -100,66 +105,99 @@ def sofr_curve(asof: date, path: Path | None = None, max_age_days: int = 5) -> t
 
 @dataclass
 class Nowcast:
-    name: str
-    close_oas_bp: float
+    index: str
+    close_bp: float
     close_date: str
-    beta_credit: float      # bp of OAS per 1% credit-ETF return
-    beta_rates: float       # bp of OAS per 1% Treasury-ETF return
-    r2_oos: float           # out-of-sample R^2 of daily OAS changes (last 25% of sample)
-    live_oas_bp: float | None = None
+    beta_credit: float      # bp of CDX spread per 1% credit-ETF return
+    beta_rates: float       # bp of CDX spread per 1% Treasury-ETF return
+    r2_oos: float           # out-of-sample R^2 of daily spread changes (last 25% of sample)
     move_bp: float | None = None
+    live_bp: float | None = None
     asof: str | None = None
 
 
-def fit_nowcast(fred_dates, fred, etf_dates, etf, oas_col, credit_etf, rates_etf) -> Nowcast | None:
-    """Regress daily OAS changes on same-day credit- and Treasury-ETF returns.
+def fit_nowcast(index: str, cdx: dict[date, tuple[float, str]], etf: dict[date, tuple[float, float]]) -> Nowcast | None:
+    """Regress daily CDX spread changes on same-day credit- and Treasury-ETF returns.
 
-    OAS is marked at the close, the ETFs trade all day, so the fitted
-    relation turns an intraday ETF move into a spread estimate before the
-    next official print. Fitted on the overlap (FRED keeps ~3 years of ICE
-    data); quality is reported out of sample.
+    ``cdx`` is {date: (spread bp, contract maturity)}; days on which the contract rolls are
+    dropped. ``etf`` is {date: (credit ETF, Treasury ETF)}, adjusted closes. Quality is
+    reported out of sample.
     """
-    if etf is None:
+    common = sorted(set(cdx) & set(etf))
+    y, X = [], []
+    for a, b in zip(common[:-1], common[1:]):
+        if cdx[a][1] == cdx[b][1]:
+            y.append(cdx[b][0] - cdx[a][0])
+            X.append([1.0, math.log(etf[b][0] / etf[a][0]) * 100, math.log(etf[b][1] / etf[a][1]) * 100])
+    if len(y) < 120:
         return None
-    fd = {d: v for d, v in zip(fred_dates, fred[oas_col]) if not np.isnan(v)}
-    ed = {d: (c, r) for d, c, r in zip(etf_dates, etf[f"{credit_etf}_adj"], etf[f"{rates_etf}_adj"])
-          if not (np.isnan(c) or np.isnan(r))}
-    common = sorted(set(fd) & set(ed))
-    if len(common) < 120:
-        return None
-    oas = np.array([fd[d] for d in common]) * 100
-    c = np.array([ed[d][0] for d in common])
-    r = np.array([ed[d][1] for d in common])
-    y = np.diff(oas)
-    X = np.column_stack([np.ones(len(y)), np.diff(np.log(c)) * 100, np.diff(np.log(r)) * 100])
-    n_tr = int(len(y) * 0.75)
-    b_tr = np.linalg.lstsq(X[:n_tr], y[:n_tr], rcond=None)[0]
-    resid = y[n_tr:] - X[n_tr:] @ b_tr
-    r2 = 1 - resid.var() / y[n_tr:].var()
-    b = np.linalg.lstsq(X, y, rcond=None)[0]
-    d_last, v_last = last_valid(fred_dates, fred[oas_col])
-    return Nowcast(oas_col, v_last * 100, d_last.isoformat(), float(b[1]), float(b[2]), float(r2))
+    ya, Xa = np.array(y), np.array(X)
+    n_tr = int(len(ya) * 0.75)
+    b_tr = np.linalg.lstsq(Xa[:n_tr], ya[:n_tr], rcond=None)[0]
+    r2 = 1 - (ya[n_tr:] - Xa[n_tr:] @ b_tr).var() / ya[n_tr:].var()
+    b_all = np.linalg.lstsq(Xa, ya, rcond=None)[0]
+    last = max(cdx)
+    return Nowcast(index, cdx[last][0], last.isoformat(), float(b_all[1]), float(b_all[2]), float(r2))
 
 
-def apply_nowcast(nc: Nowcast, etf_dates, etf, quotes: dict, credit_etf, rates_etf) -> Nowcast:
-    """Move the last official OAS by the ETF returns since that date's close."""
+def apply_nowcast(nc: Nowcast, quotes: dict, credit_etf: str, rates_etf: str) -> Nowcast:
+    """Move the last traded level by today's ETF returns. Does nothing until the ETFs trade on a later day."""
     try:
-        base_idx = max(i for i, d in enumerate(etf_dates) if d.isoformat() <= nc.close_date)
         cq, rq = quotes[credit_etf], quotes[rates_etf]
-        # use close (unadjusted) prices for the intraday return against the last OAS date
-        c0, r0 = etf[f"{credit_etf}_close"][base_idx], etf[f"{rates_etf}_close"][base_idx]
-        rc = (math.log(cq["last"] / c0)) * 100
-        rr = (math.log(rq["last"] / r0)) * 100
+        if cq["timestamp"][:10] <= nc.close_date:
+            return nc
+        rc = math.log(cq["last"] / cq["prevClose"]) * 100
+        rr = math.log(rq["last"] / rq["prevClose"]) * 100
     except (KeyError, ValueError, TypeError, ZeroDivisionError):
         return nc
-    move = nc.beta_credit * rc + nc.beta_rates * rr
-    nc.move_bp, nc.live_oas_bp, nc.asof = move, nc.close_oas_bp + move, cq.get("timestamp")
+    nc.move_bp = nc.beta_credit * rc + nc.beta_rates * rr
+    nc.live_bp, nc.asof = nc.close_bp + nc.move_bp, cq["timestamp"]
     return nc
+
+
+NOWCAST_ETFS = {"CDX.NA.IG": ("LQD", "IEF"), "CDX.NA.HY": ("HYG", "IEI")}
+
+
+def cdx_history(index: str) -> list[dict]:
+    """Daily traded levels of one CDX index, oldest first."""
+    with open(DATA / "cdx_daily.csv") as f:
+        rows = [r for r in csv.DictReader(f) if r["index"] == index and r["spread_bp"]]
+    return sorted(rows, key=lambda r: r["date"])
+
+
+def refit_nowcasts() -> dict:
+    """Fit both nowcasts on the private ETF history and store only the fitted numbers."""
+    ed, er = load_csv(market_file("etf_daily.csv"))
+    out = {}
+    for index, (credit, rates) in NOWCAST_ETFS.items():
+        etf = {d: (float(c), float(r)) for d, c, r in zip(ed, er[f"{credit}_adj"], er[f"{rates}_adj"])
+               if not (np.isnan(c) or np.isnan(r))}
+        nc = fit_nowcast(index, {date.fromisoformat(r["date"]): (float(r["spread_bp"]), r["maturity"]) for r in cdx_history(index)}, etf)
+        if nc:
+            out[index] = {k: round(v, 4) if isinstance(v, float) else v for k, v in asdict(nc).items() if v is not None}
+    (DATA / "nowcast.json").write_text(json.dumps(out, indent=1) + "\n")
+    return out
+
+
+def last_cdx(index: str, yc: DiscountCurve, coupon_bp: float, recovery: float) -> tuple[float, str]:
+    """Latest traded spread in bp and when: today's last trade if there is one, else the last daily average."""
+    day = cdx_history(index)[-1]
+    p = DATA / "cdx_intraday.json"
+    if p.exists():
+        r = json.loads(p.read_text())
+        v = r.get("indices", {}).get(index)
+        if v and r["date"] >= day["date"]:
+            level = float(v["last"])
+            if v["unit"] != "bp":    # HY trades in price
+                level = 1e4 * upfront_to_quoted_spread(date.fromisoformat(r["date"]), date.fromisoformat(v["maturity"]),
+                                                       (100 - level) / 100, coupon_bp / 1e4, yc, recovery)
+            return level, r["date"]
+    return float(day["spread_bp"]), day["date"]
 
 
 def price_index_contract(asof: date, yc: DiscountCurve, spread_bp: float, coupon_bp: float, recovery: float,
                          vol: float) -> dict:
-    """Hypothetical 5y contract quoted at the index spread: upfront, risk and 3m options."""
+    """5y index contract at a traded spread: upfront, risk and 3m options."""
     m5 = D.standard_maturity(asof, 5)
     s = spread_bp / 1e4
     c = coupon_bp / 1e4
@@ -190,7 +228,7 @@ def _third_wednesday_after(d: date, months: int) -> date:
     return wed + timedelta(days=14)
 
 
-def realised_vol(dates_, arr, window=63) -> float:
+def realised_vol(arr, window=63) -> float:
     x = arr[~np.isnan(arr)]
     if len(x) < window + 1:
         return 0.4
@@ -214,43 +252,34 @@ def build_live(now: datetime | None = None) -> dict:
     yc_ust = treasury_curve(asof, yld)
     so = sofr_curve(asof)
     yc, discount_curve = (so[0], f"SOFR OIS from DTCC-reported swaps ({so[1]})") if so else (yc_ust, "US Treasuries")
-    etf_path = DATA / "etf_daily.csv"
-    ed, er = load_csv(etf_path) if etf_path.exists() else (None, None)
     quotes = {}
-    qp = DATA / "live_quotes.json"
+    qp = market_file("live_quotes.json")
     if qp.exists():
         quotes = json.loads(qp.read_text()).get("quotes", {})
+    np_ = DATA / "nowcast.json"
+    fitted = json.loads(np_.read_text()) if np_.exists() else {}
 
     out = {"generated": now.isoformat(timespec="seconds"), "curve_date": asof.isoformat(),
            "treasury_par_pct": yld,
            "zero_rates_pct": {str(t): yc_ust.zero_rate(D.add_months(asof, 12 * t)) * 100 for t in (1, 2, 3, 5, 7, 10, 20, 30)},
            "discount_curve": discount_curve,
-           "sofr_pct": last_valid(fd, fr["sofr"])[1], "vix": last_valid(fd, fr["vix"])[1]}
+           "sofr_pct": last_valid(fd, fr["sofr"])[1]}
 
-    specs = [("IG", "ig_oas", "LQD", "IEF", 100, 0.4), ("HY", "hy_oas", "HYG", "IEI", 500, 0.3)]
-    for label, col, cetf, retf, cpn, rec in specs:
-        d, v = last_valid(fd, fr[col])
-        spread_bp = v * 100
-        nc = fit_nowcast(fd, fr, ed, er, col, cetf, retf) if er is not None else None
+    for label, index, cpn, rec in (("IG", "CDX.NA.IG", 100, 0.4), ("HY", "CDX.NA.HY", 500, 0.3)):
+        hist = cdx_history(index)
+        levels = np.array([float(r["spread_bp"]) for r in hist])
+        spread_bp, when = last_cdx(index, yc, cpn, rec)
+        nc = Nowcast(**fitted[index]) if index in fitted else None
         if nc and quotes:
-            nc = apply_nowcast(nc, ed, er, quotes, cetf, retf)
-        live_bp = nc.live_oas_bp if nc and nc.live_oas_bp is not None else spread_bp
-        vol = realised_vol(fd, fr[col])
-        hist = [(dd.isoformat(), x * 100) for dd, x in zip(fd, fr[col]) if not np.isnan(x)]
+            nc = apply_nowcast(nc, quotes, *NOWCAST_ETFS[index])
+        vol = realised_vol(levels)
         out[label] = {
-            "oas_close_bp": spread_bp, "oas_date": d.isoformat(),
-            "nowcast": nc.__dict__ if nc else None,
-            "spread_used_bp": live_bp,
+            "index": index, "close_bp": float(levels[-1]), "level_date": when,
+            "nowcast": asdict(nc) if nc else None,
+            "spread_used_bp": spread_bp,
             "realised_vol_3m": vol,
-            "percentile_3y": float((np.array([h for _, h in hist]) <= spread_bp).mean()),
-            "contract": price_index_contract(asof, yc, live_bp, cpn, rec, vol),
-            "history": hist[-780:],
+            "percentile_1y": float((levels[-252:] <= spread_bp).mean()),
+            "contract": price_index_contract(asof, yc, spread_bp, cpn, rec, vol),
+            "history": [(r["date"], float(r["spread_bp"])) for r in hist],
         }
-    ratings = {}
-    for col in ("bbb_oas", "bb_oas", "b_oas", "ccc_oas"):
-        d, v = last_valid(fd, fr[col])
-        ratings[col.replace("_oas", "").upper()] = v * 100 if v is not None else None
-    out["ratings_oas_bp"] = ratings
-    base = last_valid(fd, fr["moodys_baa"])[1] - last_valid(fd, fr["ust_10y"])[1]
-    out["baa_minus_10y_bp"] = base * 100
     return out

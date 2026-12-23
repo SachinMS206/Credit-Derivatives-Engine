@@ -50,8 +50,8 @@ OOS_START = "2015-01-01"
 
 
 def load() -> pd.DataFrame:
-    fred = pd.read_csv(ROOT / "data/fred.csv", parse_dates=["date"]).set_index("date")
-    etf = pd.read_csv(ROOT / "data/etf_daily.csv", parse_dates=["date"]).set_index("date")
+    fred = pd.read_csv(ROOT / "data/private/fred.csv", parse_dates=["date"]).set_index("date")
+    etf = pd.read_csv(ROOT / "data/private/etf_daily.csv", parse_dates=["date"]).set_index("date")
     gz = pd.read_csv(ROOT / "data/ebp.csv", parse_dates=["date"]).set_index("date")
     # month-end equity and vol; GZ is a monthly average, so average VIX over the month too
     m = pd.DataFrame({

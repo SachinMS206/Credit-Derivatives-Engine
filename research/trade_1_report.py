@@ -5,8 +5,7 @@
 Runs every weekday after the tracker. While the trade is open it does nothing,
 so the write-up cannot be drafted, or edited, with knowledge of the outcome:
 it is generated from the tracker's own records the day the exit rule fires.
-The verdict is mechanical (which rule fired, and the P&L), and the attribution
-splits P&L into the HY leg, the IG leg and carry, on the registered proxy
+The verdict is mechanical (which rule fired, and the P&L), on the registered proxy
 marks and, where available, at real traded CDX levels.
 """
 from __future__ import annotations
@@ -24,7 +23,7 @@ def _usd(x: float) -> str:
 
 def report(t: dict, shadow: dict | None = None) -> str | None:
     if t.get("status") == "VOID":
-        return (f"# Trade 1 result: void\n\nOn {t['entry_date']} the residual X was {t['entry_X_bp']:+.1f}bp, below the "
+        return (f"# Trade 1 result: void\n\nOn {t['entry_date']} the residual X was below the "
                 f"registered threshold of {t['params']['void_below_X_bp']:+.1f}bp, so the trade was never entered, as "
                 "the pre-registration required. No P&L.\n")
     if t.get("status") != "CLOSED":
@@ -54,21 +53,14 @@ def report(t: dict, shadow: dict | None = None) -> str | None:
         "Generated automatically by `research/trade_1_report.py` from the tracker's records on the day the exit rule fired; "
         "the rules were hash-locked before entry ([TRADE_1.md](TRADE_1.md)).",
         "",
-        "| | Entry | Exit |",
-        "|---|---|---|",
-        f"| Date | {t['entry_date']} | {last['date']} |",
-        f"| CDX IG proxy (ICE OAS) | {t['entry_ig_bp']:.1f}bp | {last['ig_bp']:.1f}bp |",
-        f"| CDX HY proxy (ICE OAS) | {t['entry_hy_bp']:.1f}bp | {last['hy_bp']:.1f}bp |",
-        f"| Residual X = HY - {p['beta']} x IG | {t['entry_X_bp']:+.1f}bp | {last['X_bp']:+.1f}bp |",
-        f"| Target / stop | {t['target_X_bp']:+.1f}bp / {t['stop_X_bp']:+.1f}bp | |",
+        f"Entered {t['entry_date']}, closed {last['date']}. The rules ran on ICE index spreads, which may not be republished, so levels are not shown.",
         "",
-        "**P&L attribution (registered proxy marks)**",
+        "**P&L (registered proxy marks)**",
         "",
         "| Component | P&L |",
         "|---|---|",
-        f"| HY leg (sold ${t['hy_notional'] / 1e6:.0f}m protection), incl. its coupon | {_usd(last['pnl_hy'])} |",
-        f"| IG leg (bought ${t['ig_notional'] / 1e6:.1f}m protection), incl. its coupon | {_usd(last['pnl_ig'])} |",
-        f"| of which net carry over {days} calendar days | {_usd(carry_usd)} |",
+        f"| Net carry over {days} calendar days | {_usd(carry_usd)} |",
+        f"| Spread moves | {_usd(t['pnl_usd'] - carry_usd)} |",
         f"| **Total** | **{_usd(t['pnl_usd'])}** |",
         f"| Worst drawdown from a P&L peak while open | {_usd(mdd)} |",
         "",

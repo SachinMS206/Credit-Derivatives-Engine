@@ -5,7 +5,8 @@
 Runs every weekday in the data workflow after FRED is refreshed. Both legs are
 repriced through the ISDA engine each day (quoted spread -> upfront at the
 standard coupon, Treasury curve bootstrapped that day) and coupons accrue
-Act/360. Quoted spreads are proxied by ICE BofA OAS (see TRADE_1.md).
+Act/360. Quoted spreads are proxied by ICE BofA OAS (see TRADE_1.md). Those may not be
+republished, so the rules run on the private file and only status and P&L are written out.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from creditengine import dates as D  # noqa: E402
 from creditengine.cds import quoted_spread_to_upfront  # noqa: E402
-from creditengine.live import DATA, UST_COLS, load_csv, treasury_curve  # noqa: E402
+from creditengine.live import UST_COLS, load_csv, market_file, treasury_curve  # noqa: E402
 
 PARAMS_PATH = ROOT / "research" / "trade_1_params.json"
 OUT = ROOT / "research" / "trade_1.json"
@@ -58,7 +59,7 @@ def cs01(day: date, maturity: date, spread: float, coupon: float, yc) -> float:
 
 def run() -> dict:
     p = load_params()
-    dates_, cols = load_csv(DATA / "fred.csv")
+    dates_, cols = load_csv(market_file("fred.csv"))
     reg = date.fromisoformat(p["registered"])
     obs, held = [], {}
     for i, d in enumerate(dates_):
@@ -122,6 +123,18 @@ def run() -> dict:
     return out
 
 
+KEEP = ("trade", "params_sha256", "params", "status", "exit_reason", "entry_date", "maturity", "hy_notional", "ig_notional",
+        "net_carry_usd_per_year", "pnl_usd", "last_mark", "days_held")
+
+
+def public(res: dict, keep: tuple[str, ...] = KEEP) -> dict:
+    """What may be published: rules, status and P&L. No index level, or number that gives one away."""
+    out = {k: res[k] for k in keep if k in res}
+    if "series" in res:
+        out["series"] = [{"date": s["date"], "pnl": s["pnl"]} for s in res["series"]]
+    return out
+
+
 def chart(res: dict) -> None:
     if "series" not in res:
         return
@@ -132,19 +145,13 @@ def chart(res: dict) -> None:
     import pandas as pd
     s = pd.DataFrame(res["series"])
     s["date"] = pd.to_datetime(s["date"])
-    fig, ax = plt.subplots(1, 2, figsize=(9.5, 3.1))
-    ax[0].plot(s["date"], s["X_bp"], color="#257de0", marker="o", ms=3)
-    ax[0].axhline(res["target_X_bp"], color="#2a9d5c", ls="--", lw=1, label=f"target {res['target_X_bp']:+.1f}")
-    ax[0].axhline(res["stop_X_bp"], color="#d1495b", ls="--", lw=1, label=f"stop {res['stop_X_bp']:+.1f}")
-    ax[0].set_title("Residual X = HY − 3.67 × IG OAS (bp)")
-    ax[0].legend(loc="best")
-    ax[1].plot(s["date"], s["pnl"] / 1e3, color="#f47230", marker="o", ms=3)
-    ax[1].axhline(0, color="#666666", lw=0.8)
-    ax[1].set_title("Paper P&L ($000, incl. carry)")
-    for a in ax:
-        loc = mdates.AutoDateLocator(maxticks=5)
-        a.xaxis.set_major_locator(loc)
-        a.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))
+    fig, ax = plt.subplots(figsize=(9.5, 3.1))
+    ax.plot(s["date"], s["pnl"] / 1e3, color="#f47230", marker="o", ms=3)
+    ax.axhline(0, color="#666666", lw=0.8)
+    ax.set_title("Trade 1: paper P&L ($000, incl. carry)")
+    loc = mdates.AutoDateLocator(maxticks=6)
+    ax.xaxis.set_major_locator(loc)
+    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))
     fig.tight_layout()
     CHART.parent.mkdir(exist_ok=True)
     fig.savefig(CHART, bbox_inches="tight", dpi=140)
@@ -152,7 +159,7 @@ def chart(res: dict) -> None:
 
 
 if __name__ == "__main__":
-    res = run()
+    res = public(run())
     OUT.write_text(json.dumps(res, indent=2))
     chart(res)
-    print(res["status"], res.get("entry_date"), "X", res["latest_X_bp"], "P&L", res.get("pnl_usd"))
+    print(res["status"], res.get("entry_date"), "P&L", res.get("pnl_usd"))

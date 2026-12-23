@@ -35,9 +35,15 @@ SIGNALS = ["equity_momentum", "credit_momentum", "vol_regime", "value"]
 N_TRIALS = 18
 
 
+def market_file(name: str) -> Path:
+    """The full private file when it is here (data/private/, never committed), else the shared one."""
+    private = DATA / "private" / name
+    return private if private.exists() else DATA / name
+
+
 def load() -> pd.DataFrame:
-    etf = pd.read_csv(DATA / "etf_daily.csv", parse_dates=["date"]).set_index("date")
-    fred = pd.read_csv(DATA / "fred.csv", parse_dates=["date"]).set_index("date")
+    etf = pd.read_csv(market_file("etf_daily.csv"), parse_dates=["date"]).set_index("date")
+    fred = pd.read_csv(market_file("fred.csv"), parse_dates=["date"]).set_index("date")
     fred = fred[["vix", "moodys_baa", "ust_10y"]].reindex(etf.index.union(fred.index)).ffill()
     fred = fred.reindex(etf.index).shift(1)  # publication lag
     return etf.join(fred)

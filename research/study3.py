@@ -43,9 +43,9 @@ def available(s: pd.Series, lag, idx: pd.DatetimeIndex) -> pd.Series:
 
 
 def macro_multipliers(idx: pd.DatetimeIndex) -> pd.DataFrame:
-    fred = pd.read_csv(ct.DATA / "fred.csv", parse_dates=["date"]).set_index("date")
-    ex = pd.read_csv(ct.DATA / "fred_extra.csv", parse_dates=["date"]).set_index("date")
-    etf = pd.read_csv(ct.DATA / "etf_daily.csv", parse_dates=["date"]).set_index("date")
+    fred = pd.read_csv(ct.market_file("fred.csv"), parse_dates=["date"]).set_index("date")
+    ex = pd.read_csv(ct.market_file("fred_extra.csv"), parse_dates=["date"]).set_index("date")
+    etf = pd.read_csv(ct.market_file("etf_daily.csv"), parse_dates=["date"]).set_index("date")
     m = pd.DataFrame(index=idx)
     spy = etf["SPY_adj"].reindex(idx)
     r63 = spy.pct_change(63)

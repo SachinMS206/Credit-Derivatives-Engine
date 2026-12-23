@@ -1,0 +1,18 @@
+{
+ "CDX.NA.IG": {
+  "index": "CDX.NA.IG",
+  "close_bp": 57.724,
+  "close_date": "2026-12-22",
+  "beta_credit": -3.0623,
+  "beta_rates": 2.6174,
+  "r2_oos": 0.0908
+ },
+ "CDX.NA.HY": {
+  "index": "CDX.NA.HY",
+  "close_bp": 360.42,
+  "close_date": "2026-12-22",
+  "beta_credit": -17.6432,
+  "beta_rates": 9.4713,
+  "r2_oos": 0.509
+ }
+}

@@ -36,4 +36,4 @@ def test_losing_trade_reported_as_loss():
 
 def test_void_report():
     r = R.report({"status": "VOID", "entry_date": "2026-12-07", "entry_X_bp": -8.0, "params": PARAMS})
-    assert "void" in r.lower() and "-8.0bp" in r
+    assert "void" in r.lower() and "below the registered threshold of -6.4bp" in r and "-8.0" not in r

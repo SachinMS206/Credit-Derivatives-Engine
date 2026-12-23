@@ -22,7 +22,7 @@ pip install creditengine          # core
 pip install "creditengine[aad]"   # + JAX adjoint risk
 ```
 
-**Live dashboard:** [sachinms206.github.io/Credit-Derivatives-Engine](https://sachinms206.github.io/Credit-Derivatives-Engine/). It shows real Treasury, SOFR and ICE IG/HY spreads priced through the engine, every on-the-run CDX trade from the DTCC public tape (with the engine checked against each trade's reported cash), **real intraday CDX IG and HY levels** from DTCC's ~20-second slice reports, an intraday spread nowcast refreshed every 15 minutes in US hours, the live Trade 1 position, and a hash-chained forward test.
+**Live dashboard:** [sachinms206.github.io/Credit-Derivatives-Engine](https://sachinms206.github.io/Credit-Derivatives-Engine/). It shows real CDX, Treasury and SOFR levels priced through the engine, every on-the-run CDX trade from the DTCC public tape (with the engine checked against each trade's reported cash), **real intraday CDX IG and HY levels** from DTCC's ~20-second slice reports, a test of how well credit ETFs predict CDX, refreshed every 15 minutes in US hours, the live Trade 1 position, and a hash-chained forward test.
 
 The core library has no dependencies beyond NumPy and SciPy. QuantLib is used only in the tests, as an independent check.
 
@@ -182,10 +182,10 @@ This is the 2005 "correlation crisis" trade seen from the other side.
 
 ## 6. Live market layer
 
-GitHub Actions pulls FRED (Treasury yields, SOFR, ICE BofA IG/HY/rating spreads, Moody's, VIX) every evening, and Tiingo ETF quotes every 15 minutes in US hours. Each refresh:
+GitHub Actions pulls Treasury yields, SOFR and the DTCC swap tape every evening, and today's CDX trades and ETF quotes every 15 minutes in US hours. Each refresh:
 - bootstraps a **Treasury discount curve** from par yields with the same ISDA bootstrap;
-- prices hypothetical **5y IG and HY index contracts** at the live spread (100bp and 500bp coupons): upfront, CS01, jump-to-default, implied default probability and 3-month Pedersen options. They are labelled as hypothetical because ICE OAS is a cash-bond spread, not a CDX quote, and no free CDX feed exists;
-- **nowcasts the spread intraday**. ICE marks once a day, but LQD/HYG trade all day. Daily spread changes are regressed on same-day credit-ETF and Treasury-ETF returns, and the last official mark is moved by today's ETF returns. Out-of-sample R² of daily spread changes is **0.42 for IG and 0.61 for HY**, with the expected signs: credit ETFs up means spreads tighter; Treasuries up with credit ETFs flat means spreads wider.
+- prices the **5y CDX IG and HY contracts** at the last level they actually traded (100bp and 500bp coupons): upfront, CS01, jump-to-default, implied default probability and 3-month Pedersen options. HY trades in price, so the engine converts it to a spread and back; on 22 December 2026 that returned 105.568 against a traded 105.564;
+- **tests whether credit ETFs predict CDX**. Daily CDX spread changes are regressed on same-day credit-ETF and Treasury-ETF returns, skipping roll days. On 256 daily moves to December 2026, out-of-sample R² is **0.51 for HY and only 0.09 for IG**. An earlier version was fitted on ICE BofA cash-bond spreads instead, over three years, and gave 0.61 for HY and 0.42 for IG.
 
 ## 7. Can you time credit? A pre-registered test
 
@@ -277,7 +277,7 @@ The studies above ask whether a *signal* works. This asks the trader's question:
 * **Setup.** After the late-November 2026 risk-off move, the residual `X = HY OAS − 3.67 × IG OAS` stood at +6.7bp versus a 3-year median of −13.6bp (σ 14.5bp, 92nd percentile). With the VIX back to 18.5, the view is that HY retraces its excess widening relative to IG.
 * **Position.** Sell $10m CDX HY 5y protection (500bp coupon) and buy CDX IG 5y protection sized so that IG CS01 = 3.67 × HY CS01, both computed by this engine at entry (about $4.1k/bp HY against $15k/bp IG, roughly $32-34m IG notional). Net carry is positive.
 * **Rules.** Frozen and hashed before entry: enter at the first close on or after 7 December 2026; target X ≤ −13.6bp; stop one σ against; 60-trading-day time stop.
-* **Tracking.** [`research/trade_tracker.py`](research/trade_tracker.py) reprices both legs through the ISDA engine every weekday (quoted spread → upfront, Treasury curve rebuilt daily, Act/360 coupon accrual) and publishes status and P&L to [`research/trade_1.json`](research/trade_1.json) and the live dashboard. It refuses to run if the registered parameters have been edited.
+* **Tracking.** [`research/trade_tracker.py`](research/trade_tracker.py) reprices both legs through the ISDA engine every weekday (quoted spread → upfront, Treasury curve rebuilt daily, Act/360 coupon accrual). ICE spreads may not be republished, so the rules run on a private copy and only status and P&L go to [`research/trade_1.json`](research/trade_1.json) and the live dashboard. It refuses to run if the registered parameters have been edited.
 
 It is a paper trade whose rules run on ICE OAS proxies (registered before the real CDX feed existed; shadow marks at real CDX levels are in section 15), and one trade is not evidence of skill; the point is the workflow from view to CS01-based sizing to rule-based risk management, with the record kept honestly whichever way it goes.
 
@@ -396,7 +396,11 @@ be resolved from October 2026, after the bond data ends. It is a measurement, no
 
 ## Data
 
-Sections 6–11 and 15–18 use real data: FRED, Tiingo, the Gilchrist-Zakrajsek spread (Federal Reserve) and the DTCC public swap tape. The CDX constituents' own curves are not on any free source (the tape has single names for the most-traded entities only, section 18), so the index, tranche and simulation examples in sections 2–5 run on a **seeded synthetic market**, labelled as such:
+**What is shared here:** the DTCC public swap tape, Treasury yields and SOFR (through FRED), the Federal Reserve's Gilchrist-Zakrajsek spread, and other US government series.
+
+**What is not:** ICE BofA index spreads, Moody's yields, Cboe volatility indices and Tiingo ETF prices. Their terms allow use but not republishing. The studies in sections 7 to 9, the equity-credit test and Trades 1 and 3 use them, so rerunning those needs your own free keys: set `FRED_API_KEY` and `TIINGO_TOKEN`, then run `python pipeline/fetch.py daily`. The files land in `data/private/`, which git ignores. Everything else, including the pricing engine, its tests and the live site's CDX pricing, runs without them. FRED serves only the last three years of ICE data.
+
+Sections 6–11 and 15–18 use real data. The CDX constituents' own curves are not on any free source (the tape has single names for the most-traded entities only, section 18), so the index, tranche and simulation examples in sections 2–5 run on a **seeded synthetic market**, labelled as such:
 - 125 names with log-normally dispersed spreads around a CDX-IG-like level;
 - IG-shaped curves;
 - a USD swap curve;

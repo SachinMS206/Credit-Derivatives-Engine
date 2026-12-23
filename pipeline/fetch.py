@@ -1,5 +1,9 @@
 """Download market data used by the live layer and the alpha research.
 
+ICE BofA, Moody's and Cboe series (through FRED) and Tiingo prices may be used but not
+republished. Everything is written to data/private/, which git ignores. Only series that are
+free to share (Treasury yields, SOFR, Federal Reserve and other US government data) are copied to data/.
+
 Sources (all free):
 * FRED (official API with FRED_API_KEY; falls back to the keyless CSV link): Treasury constant-maturity yields, SOFR, ICE BofA IG/HY
   option-adjusted spreads and yields (FRED keeps the last 3 years), Moody's
@@ -7,10 +11,10 @@ Sources (all free):
 * Tiingo (TIINGO_TOKEN): daily adjusted prices for credit, Treasury and
   equity ETFs since inception; IEX intraday quotes for the live nowcast.
 
-Run by GitHub Actions; the sandbox this was written in has no internet access.
+Run by GitHub Actions. To rebuild the private files yourself, set your own free FRED_API_KEY and TIINGO_TOKEN.
 
     python pipeline/fetch.py daily     # refresh FRED + Tiingo daily history
-    python pipeline/fetch.py live      # IEX quotes -> data/live_quotes.json
+    python pipeline/fetch.py live      # IEX quotes -> data/private/live_quotes.json
 """
 from __future__ import annotations
 
@@ -26,6 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
+PRIVATE = DATA / "private"
 
 FRED = {
     # Treasury par (constant maturity) yields, %
@@ -43,7 +48,9 @@ FRED = {
 }
 ETFS = ["LQD", "HYG", "JNK", "IEF", "IEI", "SHY", "TLT", "SPY", "AGG", "ANGL", "BKLN", "EMB",
         "VCIT", "VCSH", "SJNK", "FALN", "SRLN", "PCY", "EMHY"]
+SHARED = [c for c in FRED.values() if c.startswith("ust_") or c == "sofr"]
 FRED_EXTRA = ["VXVCLS", "T10Y3M", "NFCI", "STLFSI4", "ICSA", "DCOILWTICO", "DTWEXBGS"]
+SHARED_EXTRA = [c for c in FRED_EXTRA if c != "VXVCLS"]        # VXVCLS is a Cboe index
 EBP_URL = "https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv"
 UA = {"User-Agent": "credit-derivatives-engine/0.2 (github.com/SachinMS206/Credit-Derivatives-Engine)"}
 
@@ -75,17 +82,24 @@ def _fred_obs(sid: str) -> dict[str, float]:
     return {d: float(v) for d, v in rows if v not in (".", "")}
 
 
+def write_both(name: str, cols: dict[str, dict[str, float]], shared: list[str]) -> None:
+    """Every series to data/private/, and only the shareable ones to data/."""
+    PRIVATE.mkdir(parents=True, exist_ok=True)
+    for path, keep in ((PRIVATE / name, list(cols)), (DATA / name, shared)):
+        dates = sorted(set().union(*[cols[c].keys() for c in keep]))
+        with open(path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["date", *keep])
+            for d in dates:
+                w.writerow([d] + [cols[c].get(d, "") for c in keep])
+
+
 def fetch_fred() -> None:
     cols: dict[str, dict[str, float]] = {}
     for sid, name in FRED.items():
         cols[name] = _fred_obs(sid)
         print(f"FRED {sid}: {len(cols[name])} obs, last {max(cols[name]) if cols[name] else '-'}", flush=True)
-    dates = sorted(set().union(*[c.keys() for c in cols.values()]))
-    with open(DATA / "fred.csv", "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["date"] + list(cols))
-        for d in dates:
-            w.writerow([d] + [cols[c].get(d, "") for c in cols])
+    write_both("fred.csv", cols, SHARED)
 
 
 def fetch_fred_extra() -> None:
@@ -94,12 +108,7 @@ def fetch_fred_extra() -> None:
     for sid in FRED_EXTRA:
         cols[sid] = _fred_obs(sid)
         print(f"FRED {sid}: {len(cols[sid])} obs", flush=True)
-    dates = sorted(set().union(*[c.keys() for c in cols.values()]))
-    with open(DATA / "fred_extra.csv", "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["date"] + FRED_EXTRA)
-        for d in dates:
-            w.writerow([d] + [cols[c].get(d, "") for c in FRED_EXTRA])
+    write_both("fred_extra.csv", cols, SHARED_EXTRA)
     try:
         raw = _get(EBP_URL).decode()
         rows = list(csv.DictReader(io.StringIO(raw)))
@@ -114,6 +123,7 @@ def fetch_fred_extra() -> None:
 
 
 def fetch_tiingo_daily(token: str) -> None:
+    PRIVATE.mkdir(parents=True, exist_ok=True)
     out = {}
     for t in ETFS:
         url = f"https://api.tiingo.com/tiingo/daily/{t}/prices?startDate=2002-01-01&token={token}"
@@ -122,7 +132,7 @@ def fetch_tiingo_daily(token: str) -> None:
         print(f"Tiingo {t}: {len(out[t])} days, last {max(out[t])}", flush=True)
         time.sleep(1)
     dates = sorted(set().union(*[v.keys() for v in out.values()]))
-    with open(DATA / "etf_daily.csv", "w", newline="") as f:
+    with open(PRIVATE / "etf_daily.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["date"] + [f"{t}_adj" for t in ETFS] + [f"{t}_close" for t in ETFS])
         for d in dates:
@@ -138,8 +148,9 @@ def fetch_live(token: str) -> None:
         quotes[q["ticker"].upper()] = {"last": px, "prevClose": q.get("prevClose"),
                                        "timestamp": q.get("timestamp")}
     payload = {"fetched": datetime.now(timezone.utc).isoformat(timespec="seconds"), "quotes": quotes}
-    (DATA / "live_quotes.json").write_text(json.dumps(payload, indent=1))
-    print(json.dumps(payload)[:400])
+    PRIVATE.mkdir(parents=True, exist_ok=True)
+    (PRIVATE / "live_quotes.json").write_text(json.dumps(payload, indent=1))
+    print(f"live quotes for {len(quotes)} ETFs")
 
 
 def main() -> None:

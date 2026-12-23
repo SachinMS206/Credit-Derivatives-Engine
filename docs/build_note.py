@@ -27,7 +27,7 @@ story = [
  P("<b>Summary.</b> A credit derivatives library written from scratch in Python (NumPy/SciPy): ISDA Standard Model CDS, "
    "CDX indices and index options, single-name CDS options, synthetic CDO tranches, structural (equity-implied) credit, "
    "CVA with wrong-way risk, and adjoint (AAD) risk in JAX. It reconciles to Markit and QuantLib, runs daily on real "
-   "Treasury, ICE spread and DTCC-reported CDX trade data through GitHub Actions, and is used to size a pre-registered CDX HY vs IG trade that is "
+   "Treasury and DTCC-reported CDX trade data through GitHub Actions, and is used to size a pre-registered CDX HY vs IG trade that is "
    "tracked live. A year of the DTCC tape adds a SOFR curve from reported swaps, liquidity and roll statistics from 196,000 CDX trades, "
    "implied vols from 3,493 option trades and single-name curves for 25 names from 24,400 trades, plus intraday CDX. 187 automated tests; every number below comes from the repository's scripts and tests."),
  P("1. Validation: does it price like the market?", h2),
@@ -75,7 +75,7 @@ story += [
  B("<b>Position.</b> Sell $10m CDX HY 5y protection; buy CDX IG 5y protection sized so IG CS01 = 3.67 x HY CS01 (both from the engine); positive carry."),
  B("<b>Rules, frozen and SHA-256 hashed before entry.</b> Enter at the first close on or after 7 Dec 2026; target X at or below -13.6bp; "
    "stop one standard deviation (14.5bp) against; 60-trading-day time stop. Repriced daily through the ISDA engine."),
- B("<b>Status at writing.</b> Entered at the 7 Dec 2026 close at X = +10.7bp (target -13.6bp, stop +25.2bp), marked daily on the proxies and at real CDX levels. The result will be written up automatically when an exit rule fires, whichever way it goes."),
+ B("<b>Status at writing.</b> Entered at the 7 Dec 2026 close (target X -13.6bp, stop 14.5bp above entry), marked daily on the proxies and at real CDX levels. The result will be written up automatically when an exit rule fires, whichever way it goes."),
  Spacer(1, 4),
  P("Limitations: Trade 1's rules run on ICE bond-spread proxies registered before the real CDX feed was added (shadow marks at real "
    "CDX levels are tracked alongside); the tranche and simulation examples run on a labelled synthetic market; one trade is not "

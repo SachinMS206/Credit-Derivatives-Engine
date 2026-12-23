@@ -35,7 +35,7 @@ def charts(live: dict) -> None:
     for k, a, c in (("IG", ax[0], BLUE), ("HY", ax[1], ORANGE)):
         h = pd.DataFrame(live[k]["history"], columns=["d", "v"])
         a.plot(pd.to_datetime(h["d"]), h["v"], color=c)
-        a.set_title(f"ICE BofA US {'IG' if k == 'IG' else 'HY'} OAS (bp)")
+        a.set_title(f"CDX {k} 5y, average traded level (bp)")
         loc = matplotlib.dates.AutoDateLocator(maxticks=6)
         a.xaxis.set_major_locator(loc)
         a.xaxis.set_major_formatter(matplotlib.dates.ConciseDateFormatter(loc))
@@ -97,14 +97,14 @@ def og_card(live: dict) -> None:
     fig.text(0.05, 0.79, "ISDA CDS · CDX indices · index options · CDO tranches · live in Python",
              fontsize=16, color="#555555")
     ig, hy = live["IG"], live["HY"]
-    fig.text(0.05, 0.71, f"IG {ig['spread_used_bp']:.0f}bp   HY {hy['spread_used_bp']:.0f}bp   (ICE BofA OAS, {ig['oas_date']})",
+    fig.text(0.05, 0.71, f"IG {ig['spread_used_bp']:.0f}bp   HY {hy['spread_used_bp']:.0f}bp   (CDX 5y, traded {ig['level_date']})",
              fontsize=15, color="#257de0", weight="bold")
     ax_ig = fig.add_axes([0.05, 0.12, 0.42, 0.5])
     ax_hy = fig.add_axes([0.54, 0.12, 0.42, 0.5])
     for k, a, c in (("IG", ax_ig, BLUE), ("HY", ax_hy, ORANGE)):
         h = pd.DataFrame(live[k]["history"], columns=["d", "v"])
         a.plot(pd.to_datetime(h["d"]), h["v"], color=c, lw=2.2)
-        a.set_title(f"{k} OAS (bp), 3 years", fontsize=13, loc="left")
+        a.set_title(f"CDX {k} 5y (bp), one year", fontsize=13, loc="left")
         loc = matplotlib.dates.AutoDateLocator(maxticks=5)
         a.xaxis.set_major_locator(loc)
         a.xaxis.set_major_formatter(matplotlib.dates.ConciseDateFormatter(loc))
@@ -136,10 +136,10 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
     def nowcast(k):
         n = live[k]["nowcast"]
         if not n:
-            return f"<tr><td>{k}</td><td colspan=5>waiting for ETF data</td></tr>"
+            return f"<tr><td>{k}</td><td colspan=5>waiting for the next fit</td></tr>"
         mv = "–" if n.get("move_bp") is None else f"{n['move_bp']:+.1f}"
-        return (f"<tr><td>{k}</td><td>{f(n['close_oas_bp'])} <span class=m>({n['close_date']})</span></td>"
-                f"<td>{mv}</td><td><b>{f(n.get('live_oas_bp'))}</b></td><td>{n['beta_credit']:+.1f} / {n['beta_rates']:+.1f}</td>"
+        return (f"<tr><td>{k}</td><td>{f(n['close_bp'])} <span class=m>({n['close_date']})</span></td>"
+                f"<td>{mv}</td><td><b>{f(n.get('live_bp'))}</b></td><td>{n['beta_credit']:+.1f} / {n['beta_rates']:+.1f}</td>"
                 f"<td>{n['r2_oos']:.2f}</td></tr>")
 
     res_html = "<p class=m>The study runs once the ETF history has been downloaded.</p>"
@@ -194,29 +194,25 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
         intro = (f"<p>A single <a href='{REPO}/blob/main/research/TRADE_1.md'>pre-registered</a> relative-value trade, sized with this "
                  "engine's CS01s: <b>sell $10m CDX HY 5y protection, buy beta-weighted CDX IG 5y protection</b> (IG CS01 = 3.67 × HY CS01), "
                  "betting that HY retraces its excess widening versus IG. Rules (entry, target, stop, 60-day time stop) were frozen and hashed "
-                 f"before entry (<span class=h>{t['params_sha256'][:16]}…</span>). Paper trade; spreads proxied by ICE OAS, so P&L is illustrative.</p>")
+                 f"before entry (<span class=h>{t['params_sha256'][:16]}…</span>). Paper trade; the rules run on ICE bond-index spreads, which may not be republished, so status and P&L are shown but not levels. P&L is illustrative.</p>")
         if t["status"] == "AWAITING_ENTRY":
             body = (f"<p><b>Awaiting entry</b>: enters at the first spread observation dated on or after {t['params']['registered']}. "
-                    f"Latest residual X = HY − 3.67 × IG = <b>{t['latest_X_bp']:+.1f}bp</b> ({t['latest_date']}); "
-                    f"target {t['params']['target_X_bp']:+.1f}bp, stop entry + {t['params']['stop_offset_bp']}bp.</p>")
+                    f"Target {t['params']['target_X_bp']:+.1f}bp, stop entry + {t['params']['stop_offset_bp']}bp.</p>")
         elif t["status"] == "VOID":
-            body = f"<p><b>Void</b>: X at entry ({t['entry_X_bp']:+.1f}bp on {t['entry_date']}) was below the registered threshold.</p>"
+            body = f"<p><b>Void</b>: X at entry ({t['entry_date']}) was below the registered threshold.</p>"
         else:
             st = "Open" if t["status"] == "OPEN" else f"Closed ({t['exit_reason']})"
-            body = (f"<table><tr><th>Status</th><th>Entry</th><th>X entry / now (bp)</th><th>Target / stop (bp)</th><th>IG notional</th>"
-                    f"<th>CS01 HY / IG</th><th>Net carry / yr</th><th>P&L (incl. carry)</th></tr><tr><td>{st}</td><td>{t['entry_date']}</td>"
-                    f"<td>{t['entry_X_bp']:+.1f} / {t['series'][-1]['X_bp']:+.1f}</td><td>{t['target_X_bp']:+.1f} / {t['stop_X_bp']:+.1f}</td>"
-                    f"<td>${t['ig_notional'] / 1e6:,.1f}m</td><td>${t['hy_cs01_usd']:,} / ${t['ig_cs01_usd']:,}</td>"
-                    f"<td>${t['net_carry_usd_per_year']:,}</td><td><b>${t['pnl_usd']:,}</b> ({t['last_mark']})</td></tr></table>"
-                    "<img src='trade1.png' alt='Trade 1 residual and P&L'>")
+            body = (f"<table><tr><th>Status</th><th>Entry</th><th>Target</th><th>Stop</th><th>IG notional</th>"
+                    f"<th>Net carry / yr</th><th>Days held</th><th>P&L (incl. carry)</th></tr><tr><td>{st}</td><td>{t['entry_date']}</td>"
+                    f"<td>X ≤ {t['params']['target_X_bp']:+.1f}bp</td><td>entry + {t['params']['stop_offset_bp']}bp</td>"
+                    f"<td>${t['ig_notional'] / 1e6:,.1f}m</td><td>${t['net_carry_usd_per_year']:,}</td><td>{t['days_held']}</td>"
+                    f"<td><b>${t['pnl_usd']:,}</b> ({t['last_mark']})</td></tr></table>"
+                    "<img src='trade1.png' alt='Trade 1 P&L'>")
+            shadow = json.loads((ROOT / "research" / "trade_1_cdx.json").read_text()) if (ROOT / "research" / "trade_1_cdx.json").exists() else {}
+            if shadow.get("marks"):
+                m_ = shadow["marks"][-1]
+                body += (f"<p>The same position marked at the levels CDX actually traded: <b>${m_['pnl']:,}</b> ({m_['date']}).</p>")
         trade_html = "<h2>Trade 1: CDX HY vs IG compression (live paper trade)</h2>" + intro + body
-        if t["status"] == "OPEN" and t.get("pnl_usd", 0) < 0 and "series" in t:
-            s0, s1 = t["series"][0], t["series"][-1]
-            trade_html += (f"<p><b>Why it is under water.</b> Since entry HY OAS has moved {s1['hy_bp'] - s0['hy_bp']:+.0f}bp and IG "
-                           f"{s1['ig_bp'] - s0['ig_bp']:+.0f}bp, so HY widened by more than its 3.67 beta and the residual X rose from "
-                           f"{s0['X_bp']:+.1f} to {s1['X_bp']:+.1f}bp. That is the first risk listed in the pre-registration "
-                           "(renewed stress, with HY-IG beta rising in a sell-off). The rules are unchanged: the trade runs until it hits "
-                           f"its target ({t['target_X_bp']:+.1f}bp), its stop ({t['stop_X_bp']:+.1f}bp) or the 60-day time stop.</p>")
     rec_rows, closed, wins = "", 0, 0
     for n, label in ((1, "CDX HY vs IG compression"), (2, "2s10s Treasury steepener"), (3, "Single-B vs BB decompression")):
         jp = ROOT / "research" / f"trade_{n}.json"
@@ -236,14 +232,23 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                       "observation exists, and every trade stays on this page whether it wins or loses. Hit rate: <b>" + hit + "</b>.</p>"
                       "<table><tr><th>#</th><th>Trade</th><th>Registered</th><th>Entry</th><th>Status</th><th>P&L (incl. carry)</th>"
                       "<th>Rules hash</th></tr>" + rec_rows + "</table>" + trade_html)
-    for n, img, key, unit in ((2, "trade2.png", "spread", "2s10s"), (3, "trade3.png", "Y", "Y = B − 1.33 × BB")):
+    for n, img, key, unit in ((2, "trade2.png", "spread", "2s10s"), (3, "trade3.png", None, "Y = B − 1.33 × BB")):
         jp = ROOT / "research" / f"trade_{n}.json"
         if not jp.exists():
             continue
         r_ = json.loads(jp.read_text())
         title = r_["trade"].split(": ", 1)[1]
         lat = r_.get(f"latest_{key}_bp")
-        if r_["status"] == "AWAITING_ENTRY":
+        if key is None and r_["status"] in ("OPEN", "CLOSED"):    # rules run on ICE spreads: no levels shown
+            stt = "Open" if r_["status"] == "OPEN" else f"Closed ({r_['exit_reason']})"
+            p_ = r_["params"]
+            body = (f"<table><tr><th>Status</th><th>Entry</th><th>Target</th><th>Stop</th><th>Days held</th><th>P&L (incl. carry)</th></tr>"
+                    f"<tr><td>{stt}</td><td>{r_['entry_date']}</td><td>entry + {p_['target_offset_bp']:.0f}bp</td><td>entry − {p_['stop_offset_bp']:.0f}bp</td>"
+                    f"<td>{r_['days_held']}</td><td><b>${r_['pnl_usd']:,}</b> ({r_['last_mark']})</td></tr></table>"
+                    f"<p class=m>{unit}, on ICE bond-index spreads that may not be republished.</p><img src='{img}' alt='Trade {n} P&L'>")
+        elif key is None:
+            body = f"<p><b>{'Awaiting entry' if r_['status'] == 'AWAITING_ENTRY' else 'Void'}</b>.</p>"
+        elif r_["status"] == "AWAITING_ENTRY":
             body = (f"<p><b>Awaiting entry</b>: enters at the first observation dated on or after {r_['params']['entry_on_or_after']}. "
                     f"Latest {unit} = <b>{lat:+.1f}bp</b> ({r_['latest_date']}).</p>")
         elif r_["status"] == "VOID":
@@ -286,8 +291,7 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                     "built from the same day's reported SOFR swaps, the market's own discount curve).</p>"
                     "<table><tr><th>Contract</th><th>Maturity</th><th>Avg level</th><th>Range</th><th>Trades</th><th>Notional</th>"
                     f"<th>Engine vs reported cash</th></tr>{rows_}</table>"
-                    f"<p class=m>{len(hist)} day(s) of history so far; the series builds daily. ICE OAS on the same day is a cash-bond "
-                    "spread, so it sits at a different level (the index-cash basis).</p>")
+                    f"<p class=m>{len(hist)} day(s) of history so far; the series builds daily.</p>")
     msp = ROOT / "research" / "results_microstructure.json"
     if msp.exists():
         ms = json.loads(msp.read_text())
@@ -370,14 +374,13 @@ def page(live: dict, research: dict | None, log: list[dict]) -> str:
                     "This is the price relative-value funds trade when they buy Treasuries and pay fixed on swaps.</p>"
                     f"<table><tr><th>Tenor</th><th>Latest (bp)</th><th>Median (bp)</th><th>Range (bp)</th></tr>{cells}</table>"
                     "<img src='swap_spreads.png' alt='US SOFR swap spreads by tenor'>")
-    r = live["ratings_oas_bp"]
     tp = live["treasury_par_pct"]
     gen = datetime.fromisoformat(live["generated"]).strftime("%d %b %Y %H:%M UTC")
     return f"""<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Credit Derivatives Engine: live</title>
-<meta name=description content="ISDA CDS, CDX, index option and tranche pricing in Python, validated against Markit and QuantLib, pricing live Treasury and ICE IG/HY spreads.">
+<meta name=description content="ISDA CDS, CDX, index option and tranche pricing in Python, validated against Markit and QuantLib, pricing real CDX, SOFR and Treasury levels.">
 <meta property="og:title" content="Credit Derivatives Engine: live">
-<meta property="og:description" content="ISDA CDS, CDX, index option and tranche pricing in Python, validated against Markit and QuantLib, pricing live Treasury and ICE IG/HY spreads.">
+<meta property="og:description" content="ISDA CDS, CDX, index option and tranche pricing in Python, validated against Markit and QuantLib, pricing real CDX, SOFR and Treasury levels.">
 <meta property="og:image" content="https://sachinms206.github.io/Credit-Derivatives-Engine/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="627">
 <meta property="og:url" content="https://sachinms206.github.io/Credit-Derivatives-Engine/">
@@ -391,29 +394,27 @@ h1{{font-size:26px;margin:0}} h2{{font-size:18px;margin:34px 0 8px;border-bottom
 th,td{{border-bottom:1px solid #eee;padding:6px 8px;text-align:right}} th:first-child,td:first-child{{text-align:left}} th{{font-weight:600;color:#444;font-size:13px}}
 img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;margin:6px 0}} .row{{display:grid;grid-template-columns:2fr 1fr;gap:12px}}
 .h{{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#666}} .note{{background:#f3f6fb;border-left:3px solid #257de0;padding:8px 12px;font-size:13.5px}}
-.checks{{list-style:none;padding:0}} a{{color:#1f63b8}} @media(max-width:720px){{.row{{grid-template-columns:1fr}}}}
+.checks{{list-style:none;padding:0}} a{{color:#1f63b8}} @media(max-width:720px){{.row{{grid-template-columns:1fr}} table{{display:block;overflow-x:auto}}}}
 </style></head><body>
 <h1>Credit Derivatives Engine: live</h1>
-<p class=m>Updated {gen} · rates and spreads as of {live['curve_date']} / {live['IG']['oas_date']} · <a href="{REPO}">source and validation on GitHub</a> · <a href="api/creditengine.html">API docs</a></p>
+<p class=m>Updated {gen} · rates as of {live['curve_date']}, CDX as of {live['IG']['level_date']} · <a href="{REPO}">source and validation on GitHub</a> · <a href="api/creditengine.html">API docs</a></p>
 <div class=strip>
-<div class=k><span>IG OAS</span><b>{f(live['IG']['spread_used_bp'], 0)}bp</b><span>{live['IG']['percentile_3y'] * 100:.0f}th pct, 3y</span></div>
-<div class=k><span>HY OAS</span><b>{f(live['HY']['spread_used_bp'], 0)}bp</b><span>{live['HY']['percentile_3y'] * 100:.0f}th pct, 3y</span></div>
-<div class=k><span>BBB / BB</span><b>{f(r['BBB'], 0)} / {f(r['BB'], 0)}</b><span>bp</span></div>
-<div class=k><span>B / CCC</span><b>{r['B']:.0f} / {r['CCC']:.0f}</b><span>bp</span></div>
+<div class=k><span>CDX IG 5y</span><b>{f(live['IG']['spread_used_bp'], 1)}bp</b><span>{live['IG']['percentile_1y'] * 100:.0f}th pct, 1y</span></div>
+<div class=k><span>CDX HY 5y</span><b>{f(live['HY']['spread_used_bp'], 0)}bp</b><span>{live['HY']['percentile_1y'] * 100:.0f}th pct, 1y</span></div>
+<div class=k><span>CDX HY price</span><b>{f(live['HY']['contract']['price'], 2)}</b><span>500bp coupon</span></div>
+<div class=k><span>HY / IG</span><b>{live['HY']['spread_used_bp'] / live['IG']['spread_used_bp']:.1f}×</b><span>spread ratio</span></div>
 <div class=k><span>UST 2y / 10y</span><b>{f(tp.get('ust_2y'), 2)} / {f(tp.get('ust_10y'), 2)}</b><span>%</span></div>
 <div class=k><span>SOFR</span><b>{f(live['sofr_pct'], 2)}%</b><span>overnight</span></div>
-<div class=k><span>VIX</span><b>{f(live['vix'], 1)}</b><span>close</span></div>
-<div class=k><span>Baa − 10y</span><b>{f(live['baa_minus_10y_bp'], 0)}bp</b><span>Moody's</span></div>
 </div>
 
-<h2>Intraday spread nowcast</h2>
-<p>The ICE spreads are marked once a day. The credit ETFs trade all day, so the engine regresses daily spread changes on same-day credit-ETF and Treasury-ETF returns, then moves the last official spread by today's ETF returns.</p>
-<table><tr><th>Index</th><th>Last close</th><th>Move today (bp)</th><th>Nowcast</th><th>β credit / β rates (bp per 1%)</th><th>Out-of-sample R²</th></tr>{nowcast('IG')}{nowcast('HY')}</table>
+<h2>Can credit ETFs predict CDX?</h2>
+<p>Daily moves in CDX spreads are regressed on same-day credit-ETF and Treasury-ETF returns, then today's ETF returns move the last traded level. It works for high yield and barely for investment grade, as the out-of-sample R² shows. Real trades are in the CDX section below.</p>
+<table><tr><th>Index</th><th>Last daily level</th><th>Predicted move today (bp)</th><th>Nowcast</th><th>β credit / β rates (bp per 1%)</th><th>Out-of-sample R²</th></tr>{nowcast('IG')}{nowcast('HY')}</table>
 
 <h2>Live pricing through the ISDA engine</h2>
-<p class=note>OAS is a cash-bond spread, not a CDS quote (real CDX trades are in the next section). These are hypothetical 5y index contracts quoted at the live spread, at standard coupons (IG 100bp, R=40%; HY 500bp, R=30%), discounted on {live.get('discount_curve', 'US Treasuries')}. The pricing is the same ISDA code that reconciles to Markit to $0.0004 on $10m.</p>
+<p class=note>5y CDX at the last level it actually traded on the DTCC public tape ({live['IG']['level_date']}), at standard coupons (IG 100bp, R=40%; HY 500bp, R=30%), discounted on {live.get('discount_curve', 'US Treasuries')}. The pricing is the same ISDA code that reconciles to Markit to $0.0004 on $10m.</p>
 <table><tr><th>Contract</th><th>Spread (bp)</th><th>Coupon</th><th>Upfront</th><th>Price</th><th>Risky dur.</th><th>CS01 / $10m</th><th>JTD / $10m</th><th>5y default prob.</th></tr>{contract_rows('IG')}{contract_rows('HY')}</table>
-<p class=m>Index options (Pedersen model, expiry {live['IG']['contract']['options']['expiry']}, vol = 3m realised spread vol: IG {live['IG']['realised_vol_3m'] * 100:.0f}%, HY {live['HY']['realised_vol_3m'] * 100:.0f}%), premium in bp upfront:</p>
+<p class=m>Index options (Pedersen model, expiry {live['IG']['contract']['options']['expiry']}, vol = 3m realised vol of CDX spreads: IG {live['IG']['realised_vol_3m'] * 100:.0f}%, HY {live['HY']['realised_vol_3m'] * 100:.0f}%), premium in bp upfront:</p>
 <table><tr><th>Contract</th><th>Strike (bp)</th><th>Payer</th><th>Receiver</th></tr>{option_rows('IG')}{option_rows('HY')}</table>
 <div class=row><img src="spreads.png" alt="IG and HY spread history"><img src="curve.png" alt="Treasury curve"></div>
 
@@ -427,7 +428,7 @@ img{{max-width:100%;border:1px solid #eee;border-radius:6px;background:#fff;marg
 <h3>Backtest on the pre-registered criteria</h3>
 {res_html}
 {study2_html}
-<p class=m>Data: FRED (Treasury yields, SOFR, ICE BofA spreads, Moody's, VIX) and Tiingo (ETF prices). Not investment advice.</p>
+<p class=m>Data: DTCC public swap tape (CDX, single-name CDS, SOFR swaps), FRED (Treasury yields, SOFR) and the Federal Reserve. The studies and Trades 1 and 3 also use licensed ICE BofA, Moody's, Cboe and Tiingo data, which is not republished here. Not investment advice.</p>
 </body></html>"""
 
 

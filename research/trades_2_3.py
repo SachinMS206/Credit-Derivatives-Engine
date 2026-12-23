@@ -10,7 +10,8 @@ script refuses to run if they have been edited.
 Trade 2: DV01-neutral 2s10s Treasury steepener (long 2y, short 10y), each leg a
 fixed-coupon bond priced off that day's par yield, financed at SOFR.
 Trade 3: single-B vs BB decompression on ICE BofA OAS proxies with a fixed
-spread duration, beta-weighted 1.33x.
+spread duration, beta-weighted 1.33x. ICE data may not be republished, so only status and P&L are
+written out for this one.
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from creditengine.live import DATA, load_csv  # noqa: E402
+from creditengine.live import load_csv, market_file  # noqa: E402
 
 RESEARCH = ROOT / "research"
 CHARTS = ROOT / "charts"
@@ -42,7 +43,7 @@ def load_params(n: int) -> tuple[dict, str]:
 
 
 def observations(cols_needed: list[str]) -> list[tuple[date, dict]]:
-    dates_, cols = load_csv(DATA / "fred.csv")
+    dates_, cols = load_csv(market_file("fred.csv"))
     out = []
     for i, d in enumerate(dates_):
         vals = {c: cols[c][i] for c in cols_needed}
@@ -179,7 +180,18 @@ def run_trade_3() -> dict:
     return out
 
 
-def chart(res: dict, key: str, title: str, path: Path) -> None:
+KEEP_3 = ("trade", "params_sha256", "params", "status", "exit_reason", "entry_date", "b_notional", "bb_notional",
+          "pnl_per_bp_usd", "pnl_usd", "last_mark", "days_held")
+
+
+def public_3(res: dict) -> dict:
+    out = {k: res[k] for k in KEEP_3 if k in res}
+    if "series" in res:
+        out["series"] = [{"date": s["date"], "pnl": s["pnl"]} for s in res["series"]]
+    return out
+
+
+def chart(res: dict, key: str | None, title: str, path: Path) -> None:
     if "series" not in res:
         return
     import matplotlib
@@ -189,15 +201,17 @@ def chart(res: dict, key: str, title: str, path: Path) -> None:
     import pandas as pd
     s = pd.DataFrame(res["series"])
     s["date"] = pd.to_datetime(s["date"])
-    fig, ax = plt.subplots(1, 2, figsize=(9.5, 3.1))
-    ax[0].plot(s["date"], s[key], color="#257de0", marker="o", ms=3)
-    ax[0].axhline(res["target_bp"], color="#2a9d5c", ls="--", lw=1, label=f"target {res['target_bp']:+.1f}")
-    ax[0].axhline(res["stop_bp"], color="#d1495b", ls="--", lw=1, label=f"stop {res['stop_bp']:+.1f}")
-    ax[0].set_title(title)
-    ax[0].legend(loc="best")
-    ax[1].plot(s["date"], s["pnl"] / 1e3, color="#f47230", marker="o", ms=3)
-    ax[1].axhline(0, color="#666666", lw=0.8)
-    ax[1].set_title("Paper P&L ($000, incl. carry)")
+    fig, ax = plt.subplots(1, 2 if key else 1, figsize=(9.5, 3.1), squeeze=False)
+    ax = ax[0]
+    if key:
+        ax[0].plot(s["date"], s[key], color="#257de0", marker="o", ms=3)
+        ax[0].axhline(res["target_bp"], color="#2a9d5c", ls="--", lw=1, label=f"target {res['target_bp']:+.1f}")
+        ax[0].axhline(res["stop_bp"], color="#d1495b", ls="--", lw=1, label=f"stop {res['stop_bp']:+.1f}")
+        ax[0].set_title(title)
+        ax[0].legend(loc="best")
+    ax[-1].plot(s["date"], s["pnl"] / 1e3, color="#f47230", marker="o", ms=3)
+    ax[-1].axhline(0, color="#666666", lw=0.8)
+    ax[-1].set_title("Paper P&L ($000, incl. carry)" if key else title)
     for a in ax:
         loc = mdates.AutoDateLocator(maxticks=5)
         a.xaxis.set_major_locator(loc)
@@ -209,10 +223,10 @@ def chart(res: dict, key: str, title: str, path: Path) -> None:
 
 
 if __name__ == "__main__":
-    t2, t3 = run_trade_2(), run_trade_3()
+    t2, t3 = run_trade_2(), public_3(run_trade_3())
     (RESEARCH / "trade_2.json").write_text(json.dumps(t2, indent=2))
     (RESEARCH / "trade_3.json").write_text(json.dumps(t3, indent=2))
     chart(t2, "spread_bp", "2s10s Treasury spread (bp)", CHARTS / "16_trade2.png")
-    chart(t3, "Y_bp", "Residual Y = B − 1.33 × BB OAS (bp)", CHARTS / "17_trade3.png")
+    chart(t3, None, "Trade 3: paper P&L ($000, incl. carry)", CHARTS / "17_trade3.png")
     for t in (t2, t3):
         print(t["trade"], t["status"], t.get("entry_date"), "P&L", t.get("pnl_usd"))
