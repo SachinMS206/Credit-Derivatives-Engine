@@ -16,21 +16,21 @@
    ],
    "term_structure_bp": {
     "3": 110.6,
-    "4": 127.4,
-    "5": 146.7
+    "4": 122.5,
+    "5": 145.0
    },
    "term_structure_trades": {
     "3": 2,
-    "4": 2,
-    "5": 36
+    "4": 1,
+    "5": 27
    },
    "quoted_vs_cash_ratio": 1.02,
    "consistent": true,
-   "default_prob_5y": 0.1193,
+   "default_prob_5y": 0.118,
    "hazards": [
     0.01858,
-    0.03106,
-    0.04021
+    0.02741,
+    0.04249
    ],
    "enough_data": true
   },
@@ -59,16 +59,16 @@
     "1": 1,
     "2": 2,
     "4": 1,
-    "5": 79
+    "5": 68
    },
    "quoted_vs_cash_ratio": 0.95,
    "consistent": true,
-   "default_prob_5y": 0.0755,
+   "default_prob_5y": 0.0754,
    "hazards": [
     0.00479,
-    0.0122,
-    0.01841,
-    0.02463
+    0.01219,
+    0.0184,
+    0.02462
    ],
    "enough_data": true
   },
@@ -79,34 +79,34 @@
     "AMAZON.COM;INC.",
     "Amazon Com Inc"
    ],
-   "trades": 623,
-   "days_with_5y": 142,
+   "trades": 626,
+   "days_with_5y": 143,
    "spread_5y_latest_bp": 89.0,
-   "latest_5y_date": "2026-12-21",
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
     52.9,
     91.0
    ],
    "term_structure_bp": {
-    "2": 60.0,
-    "3": 73.5,
+    "2": 56.5,
+    "3": 73.0,
     "4": 78.5,
-    "5": 91.0
+    "5": 90.5
    },
    "term_structure_trades": {
-    "2": 5,
-    "3": 10,
+    "2": 6,
+    "3": 11,
     "4": 3,
-    "5": 51
+    "5": 47
    },
    "quoted_vs_cash_ratio": 0.93,
    "consistent": true,
-   "default_prob_5y": 0.0756,
+   "default_prob_5y": 0.0752,
    "hazards": [
-    0.01008,
-    0.0173,
-    0.01604,
-    0.02511
+    0.00949,
+    0.01831,
+    0.01632,
+    0.02463
    ],
    "enough_data": true
   },
@@ -117,7 +117,7 @@
     "Arab Republic Of Egypt",
     "Arab Republic of Egypt"
    ],
-   "trades": 701,
+   "trades": 703,
    "days_with_5y": 174,
    "spread_5y_latest_bp": 367.8,
    "latest_5y_date": "2026-12-21",
@@ -126,12 +126,12 @@
     380.6
    ],
    "term_structure_bp": {
-    "4": 330.7,
-    "5": 364.2
+    "4": 328.7,
+    "5": 367.8
    },
    "term_structure_trades": {
-    "4": 2,
-    "5": 22
+    "4": 4,
+    "5": 18
    },
    "enough_data": true
   },
@@ -152,18 +152,18 @@
    "term_structure_bp": {
     "1": 284.7,
     "2": 1837.7,
-    "3": 2075.3,
-    "4": 1660.5,
-    "5": 1507.4
+    "3": 1698.9,
+    "4": 1475.5,
+    "5": 1500.4
    },
    "term_structure_trades": {
     "1": 16,
     "2": 28,
-    "3": 14,
-    "4": 2,
-    "5": 58
+    "3": 10,
+    "4": 1,
+    "5": 54
    },
-   "quoted_vs_cash_ratio": 1.72,
+   "quoted_vs_cash_ratio": 1.73,
    "consistent": false,
    "enough_data": true
   },
@@ -186,28 +186,25 @@
     "2": 136.4,
     "3": 141.0,
     "4": 158.5,
-    "5": 177.9,
-    "7": 195.0,
-    "10": 233.8
+    "5": 173.0,
+    "7": 195.0
    },
    "term_structure_trades": {
     "2": 2,
     "3": 13,
     "4": 3,
-    "5": 87,
-    "7": 2,
-    "10": 2
+    "5": 74,
+    "7": 2
    },
-   "quoted_vs_cash_ratio": 0.97,
+   "quoted_vs_cash_ratio": 0.99,
    "consistent": true,
-   "default_prob_5y": 0.1426,
+   "default_prob_5y": 0.1384,
    "hazards": [
     0.02292,
     0.02539,
-    0.03685,
-    0.0458,
-    0.04237,
-    0.06358
+    0.03684,
+    0.0409,
+    0.04511
    ],
    "enough_data": true
   },
@@ -217,17 +214,17 @@
     "CCO HOLDINGS;LLC",
     "CCO Holdings;LLC"
    ],
-   "trades": 861,
-   "days_with_5y": 194,
-   "spread_5y_latest_bp": 320.0,
-   "latest_5y_date": "2026-12-15",
+   "trades": 862,
+   "days_with_5y": 195,
+   "spread_5y_latest_bp": 318.0,
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
     244.8,
-    407.7
+    407.6
    ],
    "term_structure_bp": {
     "4": 251.0,
-    "5": 340.7
+    "5": 340.1
    },
    "term_structure_trades": {
     "4": 6,
@@ -243,35 +240,35 @@
     "COREWEAVE;INC.",
     "CoreWeave;Inc."
    ],
-   "trades": 276,
-   "days_with_5y": 37,
-   "spread_5y_latest_bp": 1226.1,
-   "latest_5y_date": "2026-12-21",
+   "trades": 277,
+   "days_with_5y": 38,
+   "spread_5y_latest_bp": 1175.2,
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
-    1050.7,
-    1287.8
+    1052.0,
+    1287.6
    ],
    "term_structure_bp": {
     "1": 785.8,
     "2": 979.7,
-    "3": 1115.3,
-    "4": 1155.6,
-    "5": 1241.1
+    "3": 1092.4,
+    "4": 1149.0,
+    "5": 1221.7
    },
    "term_structure_trades": {
     "1": 4,
     "2": 16,
-    "3": 7,
-    "4": 35,
-    "5": 57
+    "3": 6,
+    "4": 32,
+    "5": 54
    },
-   "default_prob_5y": 0.6847,
+   "default_prob_5y": 0.6763,
    "hazards": [
     0.13203,
-    0.20476,
-    0.25459,
-    0.22978,
-    0.33289
+    0.20464,
+    0.2389,
+    0.2427,
+    0.30971
    ],
    "enough_data": true
   },
@@ -281,43 +278,43 @@
     "FEDERATIVE REPUBLIC OF BRAZIL",
     "Federative Republic of Brazil"
    ],
-   "trades": 3455,
-   "days_with_5y": 256,
-   "spread_5y_latest_bp": 145.8,
-   "latest_5y_date": "2026-12-21",
+   "trades": 3459,
+   "days_with_5y": 257,
+   "spread_5y_latest_bp": 144.5,
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
-    118.4,
+    118.5,
     144.2
    ],
    "term_structure_bp": {
     "1": 54.0,
-    "2": 72.7,
-    "3": 99.3,
-    "4": 109.0,
-    "5": 143.5,
-    "7": 195.2,
+    "2": 63.4,
+    "3": 87.0,
+    "4": 113.8,
+    "5": 142.0,
+    "7": 195.9,
     "10": 278.1
    },
    "term_structure_trades": {
     "1": 3,
-    "2": 2,
-    "3": 2,
-    "4": 1,
-    "5": 199,
-    "7": 6,
+    "2": 1,
+    "3": 1,
+    "4": 2,
+    "5": 157,
+    "7": 7,
     "10": 1
    },
-   "quoted_vs_cash_ratio": 0.98,
+   "quoted_vs_cash_ratio": 1.0,
    "consistent": true,
-   "default_prob_5y": 0.1193,
+   "default_prob_5y": 0.1184,
    "hazards": [
     0.00907,
-    0.01553,
-    0.02652,
-    0.02392,
-    0.05201,
-    0.06225,
-    0.1032
+    0.01232,
+    0.0233,
+    0.0346,
+    0.04671,
+    0.06366,
+    0.10284
    ],
    "enough_data": true
   },
@@ -341,7 +338,7 @@
    },
    "term_structure_trades": {
     "4": 2,
-    "5": 20
+    "5": 19
    },
    "enough_data": true
   },
@@ -361,10 +358,10 @@
     97.0
    ],
    "term_structure_bp": {
-    "5": 97.2
+    "5": 98.2
    },
    "term_structure_trades": {
-    "5": 40
+    "5": 37
    },
    "enough_data": true
   },
@@ -375,32 +372,32 @@
     "NVIDIA CORPORATION",
     "NVIDIA Corp"
    ],
-   "trades": 820,
-   "days_with_5y": 106,
+   "trades": 821,
+   "days_with_5y": 107,
    "spread_5y_latest_bp": 77.6,
-   "latest_5y_date": "2026-12-18",
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
-    66.7,
-    87.5
+    66.8,
+    87.4
    ],
    "term_structure_bp": {
     "1": 70.0,
     "3": 88.2,
     "4": 83.8,
-    "5": 74.3
+    "5": 74.7
    },
    "term_structure_trades": {
     "1": 5,
     "3": 3,
     "4": 2,
-    "5": 101
+    "5": 94
    },
-   "default_prob_5y": 0.0596,
+   "default_prob_5y": 0.0599,
    "hazards": [
     0.01176,
     0.01648,
     0.01156,
-    0.00511
+    0.00551
    ],
    "enough_data": true
   },
@@ -410,7 +407,7 @@
     "ORACLE CORPORATION",
     "Oracle Corporation"
    ],
-   "trades": 1757,
+   "trades": 1758,
    "days_with_5y": 239,
    "spread_5y_latest_bp": 357.5,
    "latest_5y_date": "2026-12-21",
@@ -420,33 +417,33 @@
    ],
    "term_structure_bp": {
     "1": 185.0,
-    "2": 265.5,
+    "2": 284.0,
     "3": 295.0,
-    "4": 346.1,
-    "5": 377.5,
-    "7": 404.9,
+    "4": 352.0,
+    "5": 380.9,
+    "7": 413.9,
     "10": 438.0
    },
    "term_structure_trades": {
-    "1": 10,
-    "2": 9,
+    "1": 9,
+    "2": 7,
     "3": 9,
-    "4": 20,
-    "5": 126,
-    "7": 5,
+    "4": 19,
+    "5": 109,
+    "7": 4,
     "10": 1
    },
-   "quoted_vs_cash_ratio": 0.97,
+   "quoted_vs_cash_ratio": 0.96,
    "consistent": true,
-   "default_prob_5y": 0.2841,
+   "default_prob_5y": 0.2856,
    "hazards": [
     0.03108,
-    0.05934,
-    0.06113,
-    0.09043,
-    0.09214,
-    0.0861,
-    0.09931
+    0.06584,
+    0.05389,
+    0.09502,
+    0.09052,
+    0.09142,
+    0.09228
    ],
    "enough_data": true
   },
@@ -478,37 +475,37 @@
     "PETROLEOS MEXICANOS",
     "Petroleos Mexicanos"
    ],
-   "trades": 751,
-   "days_with_5y": 150,
+   "trades": 752,
+   "days_with_5y": 151,
    "spread_5y_latest_bp": 308.2,
-   "latest_5y_date": "2026-12-17",
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
     220.0,
     310.0
    ],
    "term_structure_bp": {
-    "1": 200.3,
-    "2": 222.7,
+    "1": 194.8,
+    "2": 230.6,
     "3": 275.0,
     "4": 280.7,
-    "5": 307.9
+    "5": 306.4
    },
    "term_structure_trades": {
-    "1": 7,
-    "2": 5,
+    "1": 6,
+    "2": 4,
     "3": 5,
     "4": 4,
-    "5": 29
+    "5": 28
    },
-   "quoted_vs_cash_ratio": 0.91,
+   "quoted_vs_cash_ratio": 0.92,
    "consistent": true,
-   "default_prob_5y": 0.2349,
+   "default_prob_5y": 0.2334,
    "hazards": [
-    0.03365,
-    0.04146,
-    0.06647,
-    0.05072,
-    0.07547
+    0.03272,
+    0.04524,
+    0.06338,
+    0.05071,
+    0.0738
    ],
    "enough_data": true
   },
@@ -518,21 +515,21 @@
     "REPUBLIC OF CHILE",
     "Republic of Chile"
    ],
-   "trades": 804,
-   "days_with_5y": 199,
+   "trades": 810,
+   "days_with_5y": 200,
    "spread_5y_latest_bp": 56.5,
-   "latest_5y_date": "2026-12-21",
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
     41.0,
     57.1
    ],
    "term_structure_bp": {
-    "5": 57.5
+    "5": 57.0
    },
    "term_structure_trades": {
-    "5": 46
+    "5": 49
    },
-   "quoted_vs_cash_ratio": 0.98,
+   "quoted_vs_cash_ratio": 1.0,
    "consistent": true,
    "enough_data": true
   },
@@ -542,40 +539,37 @@
     "REPUBLIC OF COLOMBIA",
     "Republic of Colombia"
    ],
-   "trades": 3109,
-   "days_with_5y": 249,
-   "spread_5y_latest_bp": 184.0,
-   "latest_5y_date": "2026-12-21",
+   "trades": 3112,
+   "days_with_5y": 250,
+   "spread_5y_latest_bp": 179.4,
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
     143.0,
-    219.2
+    219.1
    ],
    "term_structure_bp": {
     "1": 201.7,
     "2": 113.3,
-    "3": 123.1,
-    "4": 142.4,
-    "5": 187.2,
-    "10": 282.3
+    "4": 139.3,
+    "5": 186.5,
+    "10": 279.5
    },
    "term_structure_trades": {
     "1": 3,
     "2": 2,
-    "3": 1,
-    "4": 14,
-    "5": 185,
-    "10": 6
+    "4": 10,
+    "5": 177,
+    "10": 7
    },
    "quoted_vs_cash_ratio": 1.0,
    "consistent": true,
-   "default_prob_5y": 0.1518,
+   "default_prob_5y": 0.151,
    "hazards": [
     0.03387,
-    0.00326,
-    0.02432,
-    0.03503,
-    0.06828,
-    0.07387
+    0.00331,
+    0.02839,
+    0.06994,
+    0.07268
    ],
    "enough_data": true
   },
@@ -597,7 +591,7 @@
     "5": 107.5
    },
    "term_structure_trades": {
-    "5": 14
+    "5": 13
    },
    "quoted_vs_cash_ratio": 1.02,
    "consistent": true,
@@ -609,10 +603,10 @@
     "REPUBLIC OF PANAMA",
     "Republic of Panama"
    ],
-   "trades": 685,
-   "days_with_5y": 165,
+   "trades": 686,
+   "days_with_5y": 166,
    "spread_5y_latest_bp": 101.5,
-   "latest_5y_date": "2026-12-18",
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
     87.1,
     126.0
@@ -626,7 +620,7 @@
    "term_structure_trades": {
     "2": 8,
     "3": 5,
-    "5": 34,
+    "5": 35,
     "10": 1
    },
    "quoted_vs_cash_ratio": 0.98,
@@ -635,7 +629,7 @@
    "hazards": [
     0.01074,
     0.01158,
-    0.02697,
+    0.02696,
     0.04418
    ],
    "enough_data": true
@@ -646,10 +640,10 @@
     "REPUBLIC OF PERU",
     "Republic of Peru"
    ],
-   "trades": 830,
-   "days_with_5y": 207,
+   "trades": 831,
+   "days_with_5y": 208,
    "spread_5y_latest_bp": 76.8,
-   "latest_5y_date": "2026-12-18",
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
     59.3,
     77.3
@@ -662,7 +656,7 @@
     "4": 1,
     "5": 60
    },
-   "quoted_vs_cash_ratio": 0.98,
+   "quoted_vs_cash_ratio": 0.99,
    "consistent": true,
    "enough_data": true
   },
@@ -681,11 +675,11 @@
     157.1
    ],
    "term_structure_bp": {
-    "5": 144.6,
+    "5": 143.8,
     "10": 231.2
    },
    "term_structure_trades": {
-    "5": 32,
+    "5": 28,
     "10": 1
    },
    "enough_data": true
@@ -705,7 +699,7 @@
     288.3
    ],
    "term_structure_bp": {
-    "2": 160.3,
+    "2": 175.0,
     "3": 225.3,
     "4": 265.7,
     "5": 290.9,
@@ -713,23 +707,23 @@
     "10": 367.5
    },
    "term_structure_trades": {
-    "2": 3,
+    "2": 2,
     "3": 6,
     "4": 5,
-    "5": 100,
+    "5": 96,
     "7": 3,
     "10": 1
    },
-   "quoted_vs_cash_ratio": 1.02,
+   "quoted_vs_cash_ratio": 1.01,
    "consistent": true,
-   "default_prob_5y": 0.2266,
+   "default_prob_5y": 0.2259,
    "hazards": [
-    0.02694,
-    0.06268,
-    0.06943,
-    0.07097,
-    0.07933,
-    0.08969
+    0.02939,
+    0.05706,
+    0.06933,
+    0.0709,
+    0.07927,
+    0.08964
    ],
    "enough_data": true
   },
@@ -751,22 +745,22 @@
     "1": 174.3,
     "2": 165.0,
     "3": 212.9,
-    "5": 284.1
+    "5": 282.3
    },
    "term_structure_trades": {
     "1": 4,
     "2": 3,
-    "3": 13,
-    "5": 58
+    "3": 11,
+    "5": 53
    },
-   "quoted_vs_cash_ratio": 1.07,
+   "quoted_vs_cash_ratio": 1.08,
    "consistent": true,
-   "default_prob_5y": 0.2217,
+   "default_prob_5y": 0.2202,
    "hazards": [
     0.02929,
     0.02603,
-    0.05401,
-    0.07067
+    0.05398,
+    0.06976
    ],
    "enough_data": true
   },
@@ -776,37 +770,37 @@
     "UNITED MEXICAN STATES",
     "United Mexican States"
    ],
-   "trades": 1927,
-   "days_with_5y": 249,
+   "trades": 1929,
+   "days_with_5y": 250,
    "spread_5y_latest_bp": 100.5,
-   "latest_5y_date": "2026-12-18",
+   "latest_5y_date": "2026-12-22",
    "spread_5y_range_bp": [
     81.5,
-    97.7
+    97.8
    ],
    "term_structure_bp": {
     "1": 37.0,
-    "3": 58.9,
-    "5": 99.9,
+    "2": 49.9,
+    "5": 99.0,
     "7": 130.2,
-    "10": 157.7
+    "10": 161.8
    },
    "term_structure_trades": {
     "1": 13,
-    "3": 1,
-    "5": 79,
+    "2": 1,
+    "5": 73,
     "7": 2,
-    "10": 6
+    "10": 5
    },
-   "quoted_vs_cash_ratio": 1.03,
+   "quoted_vs_cash_ratio": 1.04,
    "consistent": true,
-   "default_prob_5y": 0.084,
+   "default_prob_5y": 0.0824,
    "hazards": [
     0.00622,
-    0.01189,
-    0.02889,
-    0.03828,
-    0.04266
+    0.01066,
+    0.02305,
+    0.03871,
+    0.0458
    ],
    "enough_data": true
   },
@@ -838,18 +832,18 @@
     "4": 8,
     "5": 17
    },
-   "default_prob_5y": 0.7425,
+   "default_prob_5y": 0.7422,
    "hazards": [
     0.07542,
-    0.06229,
-    0.50883,
-    0.38988,
-    0.32033
+    0.06231,
+    0.50827,
+    0.38959,
+    0.32017
    ],
    "enough_data": true
   }
  },
- "trades_used": 25160,
+ "trades_used": 25187,
  "share_resolved_from_cash": 0.609,
  "_five_series": {
   "ADVANCED MICRO DEVICES": {
@@ -1208,7 +1202,8 @@
    "2026-12-15": 89.0,
    "2026-12-16": 89.5,
    "2026-12-18": 89.0,
-   "2026-12-21": 84.0
+   "2026-12-21": 84.0,
+   "2026-12-22": 83.0
   },
   "ARAB REPUBLIC OF EGYPT": {
    "2025-12-09": 302.67,
@@ -1929,7 +1924,8 @@
    "2026-12-09": 307.16,
    "2026-12-10": 320.0,
    "2026-12-14": 354.11,
-   "2026-12-15": 292.03
+   "2026-12-15": 292.03,
+   "2026-12-22": 318.03
   },
   "COREWEAVE": {
    "2026-01-06": 3.75,
@@ -1968,7 +1964,8 @@
    "2026-12-15": 1288.55,
    "2026-12-16": 1300.38,
    "2026-12-17": 1175.21,
-   "2026-12-21": 1161.0
+   "2026-12-21": 1161.0,
+   "2026-12-22": 1134.17
   },
   "FEDERATIVE REPUBLIC OF BRAZIL": {
    "2025-12-09": 143.52,
@@ -2226,7 +2223,8 @@
    "2026-12-16": 149.61,
    "2026-12-17": 145.81,
    "2026-12-18": 144.51,
-   "2026-12-21": 140.5
+   "2026-12-21": 140.5,
+   "2026-12-22": 143.24
   },
   "KINGDOM OF SAUDI ARABIA": {
    "2026-03-27": 79.87,
@@ -2589,7 +2587,8 @@
    "2026-12-15": 77.63,
    "2026-12-16": 74.87,
    "2026-12-17": 80.72,
-   "2026-12-18": 81.88
+   "2026-12-18": 81.88,
+   "2026-12-22": 70.96
   },
   "ORACLE": {
    "2025-12-10": 119.99,
@@ -3135,7 +3134,8 @@
    "2026-12-14": 308.23,
    "2026-12-15": 315.0,
    "2026-12-16": 319.87,
-   "2026-12-17": 303.33
+   "2026-12-17": 303.33,
+   "2026-12-22": 291.52
   },
   "REPUBLIC OF CHILE": {
    "2025-12-10": 43.0,
@@ -3336,7 +3336,8 @@
    "2026-12-16": 58.79,
    "2026-12-17": 56.47,
    "2026-12-18": 54.81,
-   "2026-12-21": 52.27
+   "2026-12-21": 52.27,
+   "2026-12-22": 56.81
   },
   "REPUBLIC OF COLOMBIA": {
    "2025-12-09": 216.35,
@@ -3587,7 +3588,8 @@
    "2026-12-16": 193.75,
    "2026-12-17": 184.0,
    "2026-12-18": 178.12,
-   "2026-12-21": 172.92
+   "2026-12-21": 172.92,
+   "2026-12-22": 179.38
   },
   "REPUBLIC OF INDONESIA": {
    "2026-01-07": 68.5,
@@ -3934,7 +3936,8 @@
    "2026-12-14": 101.5,
    "2026-12-15": 103.0,
    "2026-12-16": 103.03,
-   "2026-12-18": 98.23
+   "2026-12-18": 98.23,
+   "2026-12-22": 100.76
   },
   "REPUBLIC OF PERU": {
    "2025-12-11": 64.0,
@@ -4143,7 +4146,8 @@
    "2026-12-15": 78.0,
    "2026-12-16": 78.36,
    "2026-12-17": 76.82,
-   "2026-12-18": 74.85
+   "2026-12-18": 74.85,
+   "2026-12-22": 75.86
   },
   "REPUBLIC OF SOUTH AFRICA": {
    "2025-12-15": 134.86,
@@ -4893,7 +4897,8 @@
    "2026-12-15": 103.0,
    "2026-12-16": 104.25,
    "2026-12-17": 100.5,
-   "2026-12-18": 95.42
+   "2026-12-18": 95.42,
+   "2026-12-22": 98.5
   },
   "WHIRLPOOL": {
    "2025-12-09": 271.05,
@@ -5052,6 +5057,6 @@
  },
  "period": [
   "2025-12-09",
-  "2026-12-21"
+  "2026-12-22"
  ]
 }
