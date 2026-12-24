@@ -13,8 +13,8 @@
     "legs": "long 2y par, short 10y par, DV01-neutral at entry",
     "yield_source": "US Treasury par yields via FRED DGS2, DGS10; SOFR"
   },
-  "latest_date": "2026-12-21",
-  "latest_spread_bp": 16.0,
+  "latest_date": "2026-12-22",
+  "latest_spread_bp": 17.0,
   "status": "OPEN",
   "exit_reason": null,
   "entry_date": "2026-12-16",
@@ -24,9 +24,9 @@
   "long_2y_notional": 41481543,
   "short_10y_notional": 10000000,
   "dv01_usd_per_bp": 7836,
-  "pnl_usd": -21279,
-  "last_mark": "2026-12-21",
-  "days_held": 3,
+  "pnl_usd": -13024,
+  "last_mark": "2026-12-22",
+  "days_held": 4,
   "series": [
     {
       "date": "2026-12-16",
@@ -63,6 +63,15 @@
       "pnl_2y": -113687,
       "pnl_10y": 92408,
       "pnl": -21279
+    },
+    {
+      "date": "2026-12-22",
+      "y2": 4.85,
+      "y10": 5.02,
+      "spread_bp": 17.0,
+      "pnl_2y": -105225,
+      "pnl_10y": 92202,
+      "pnl": -13024
     }
   ]
 }
