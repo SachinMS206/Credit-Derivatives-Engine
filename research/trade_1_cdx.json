@@ -2350,6 +2350,15 @@
    "X_cdx_bp": 146.93,
    "ig_trades": 139,
    "hy_trades": 189
+  },
+  {
+   "date": "2026-12-24",
+   "ig_bp": 56.154,
+   "hy_bp": 350.21,
+   "hy_price": 105.96,
+   "X_cdx_bp": 144.12,
+   "ig_trades": 51,
+   "hy_trades": 100
   }
  ],
  "entry_date": "2026-12-07",
@@ -2417,6 +2426,11 @@
   {
    "date": "2026-12-23",
    "pnl": 23350,
+   "pnl_proxy": 36127
+  },
+  {
+   "date": "2026-12-24",
+   "pnl": 36001,
    "pnl_proxy": null
   }
  ]

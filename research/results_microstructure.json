@@ -1,15 +1,15 @@
 {
  "period": [
   "2025-12-09",
-  "2026-12-23"
+  "2026-12-24"
  ],
- "report_days": 262,
- "trades": 204169,
+ "report_days": 263,
+ "trades": 204325,
  "liquidity": {
   "CDX.NA.HY": {
-   "days": 261,
+   "days": 262,
    "median_daily_trades": 327.0,
-   "median_daily_notional_bn": 7.08,
+   "median_daily_notional_bn": 7.01,
    "trade_size_mm": {
     "p10": 3.0,
     "median": 15.0,
@@ -34,9 +34,9 @@
    }
   },
   "CDX.NA.IG": {
-   "days": 262,
+   "days": 263,
    "median_daily_trades": 321.0,
-   "median_daily_notional_bn": 28.34,
+   "median_daily_notional_bn": 28.27,
    "trade_size_mm": {
     "p10": 10.0,
     "median": 50.0,
@@ -55,7 +55,7 @@
     "9": 14.2,
     "10": 15.6,
     "11": 12.7,
-    "12": 8.5,
+    "12": 8.6,
     "13": 7.9,
     "14": 9.0,
     "15": 10.3,
