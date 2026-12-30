@@ -1,18 +1,18 @@
 {
  "CDX.NA.IG": {
   "index": "CDX.NA.IG",
-  "close_bp": 56.077,
-  "close_date": "2026-12-28",
-  "beta_credit": -3.0688,
-  "beta_rates": 2.6242,
-  "r2_oos": 0.0795
+  "close_bp": 56.384,
+  "close_date": "2026-12-29",
+  "beta_credit": -3.0616,
+  "beta_rates": 2.6132,
+  "r2_oos": 0.0892
  },
  "CDX.NA.HY": {
   "index": "CDX.NA.HY",
-  "close_bp": 350.39,
-  "close_date": "2026-12-28",
-  "beta_credit": -17.685,
-  "beta_rates": 9.4926,
-  "r2_oos": 0.5108
+  "close_bp": 350.76,
+  "close_date": "2026-12-29",
+  "beta_credit": -17.6829,
+  "beta_rates": 9.4856,
+  "r2_oos": 0.5114
  }
 }
