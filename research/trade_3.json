@@ -21,9 +21,9 @@
   "b_notional": 10000000,
   "bb_notional": 13300000,
   "pnl_per_bp_usd": 3500,
-  "pnl_usd": -2377,
-  "last_mark": "2026-12-29",
-  "days_held": 8,
+  "pnl_usd": -4983,
+  "last_mark": "2026-12-30",
+  "days_held": 9,
   "series": [
     {
       "date": "2026-12-16",
@@ -60,6 +60,10 @@
     {
       "date": "2026-12-29",
       "pnl": -2377
+    },
+    {
+      "date": "2026-12-30",
+      "pnl": -4983
     }
   ]
 }

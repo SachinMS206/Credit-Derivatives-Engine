@@ -23,9 +23,9 @@
   "hy_notional": 10000000,
   "ig_notional": 34736660,
   "net_carry_usd_per_year": 152633,
-  "pnl_usd": 53481,
-  "last_mark": "2026-12-29",
-  "days_held": 15,
+  "pnl_usd": 33575,
+  "last_mark": "2026-12-30",
+  "days_held": 16,
   "series": [
     {
       "date": "2026-12-07",
@@ -90,6 +90,10 @@
     {
       "date": "2026-12-29",
       "pnl": 53481
+    },
+    {
+      "date": "2026-12-30",
+      "pnl": 33575
     }
   ]
 }
